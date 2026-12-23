@@ -360,10 +360,6 @@ public sealed class Settings
     [Category("キー操作"), DisplayName("Shift + Enter で選んだ文節までを確定")]
     public bool PartialCommit { get; set; }
 
-    // ワークアラウンド: 変換を始めたときに選ぶ文節を、Mozc の区切りと変換の uncertainty から決められるようになったら (#2105) 消す。
-    [Category("キー操作"), DisplayName("変換を始めたら最後の文節を選ぶ")]
-    public bool ConversionStartsAtLastClause { get; set; }
-
     [Category("キー操作"), DisplayName("Control キーの割り当て")]
     public ControlKeyLayout ControlKeys { get; set; } = ControlKeyLayout.Standard;
 
@@ -529,7 +525,7 @@ public sealed class Settings
         LegacyToggleKeyboardShortcuts = null;
     }
 
-    public const int CurrentVersion = 20;
+    public const int CurrentVersion = 21;
 
     /// <summary>このアプリの確定した文字の入れ方 (<see cref="AppRule.Commit"/>)。アプリ別設定に無ければ自動。</summary>
     public CommitMethod CommitMethodFor(string? processName) => FindRule(processName)?.Commit ?? CommitMethod.Auto;
@@ -731,6 +727,7 @@ public sealed class Settings
         // v18: 「ゲームでは止める」とアプリの種類「ゲーム」を消し、ゲームは Meltype が判定するようにした。読み込む前の JSON で移す (MigrateToV18)。
         // v19: プロファイルと独自の種類を消した。読み込む前の JSON で移す (MigrateToV19)。
         // v20: ローマ字の配列・入力方式・かな配列を「配列」にまとめた。読み込む前の JSON で移す (MigrateToV20)。
+        // v21: 「変換を始めたら最後の文節を選ぶ」(ConversionStartsAtLastClause) を消した。移すと保存し直すので、config.json から消える。
         SettingsVersion = CurrentVersion;
         return true;
     }
