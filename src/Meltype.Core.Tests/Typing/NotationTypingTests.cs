@@ -125,6 +125,45 @@ public static class NotationTypingTests
             Assert.Equal(expected, k.Host.Document, $"{typed} ({(on ? "ON" : "OFF")})");
         }
     }
+    // 人名の区切り。kana はかなのまま確定、katakana は F7
+    [Theory]
+    [InlineData("jonn/sumisu", "じょん・すみす", "ジョン・スミス")]
+    [InlineData("biru/geitsu", "びる・げいつ", "ビル・ゲイツ")]
+    [InlineData("mari-/anntowanetto", "まりー・あんとわねっと", "マリー・アントワネット")]
+    [InlineData("o-dori-/heppuba-nn", "おーどりー・へっぷばーん", "オードリー・ヘップバーン")]
+    [InlineData("aruberuto/ainnshutainn", "あるべると・あいんしゅたいん", "アルベルト・アインシュタイン")]
+    [InlineData("reonarudo/da/vinnchi", "れおなるど・だ・ゔぃんち", "レオナルド・ダ・ヴィンチ")]
+    [InlineData("finnsennto/fann/gohho", "ふぃんせんと・ふぁん・ごっほ", "フィンセント・ファン・ゴッホ")]
+    [InlineData("jonn/F/kenedexi", "じょん・F・けねでぃ", "ジョン・F・ケネディ")]
+    [InlineData("J/K/ro-rinngu", "J・K・ろーりんぐ", "J・K・ローリング")]
+    public static void SlashInPersonNames_IsAMiddleDot_WhenChosen(string typed, string kana, string katakana)
+    {
+        foreach (var live in new[] { true, false })
+        {
+            Assert.Equal(kana, Commit(live, f7: false));
+            Assert.Equal(katakana, Commit(live, f7: true));
+        }
+
+        string Commit(bool live, bool f7)
+        {
+            var k = new Keyboard(live: live) { Symbols = { ["/"] = "・" } };
+            k.Type(typed);
+            if (f7) k.Press(VirtualKeys.F7);
+            k.Type("\n");
+            return k.Host.Document;
+        }
+    }
+
+    [Theory]
+    [InlineData("Taylor/Swift", "Taylor・Swift")]
+    [InlineData("John/F/Kennedy", "John・F・Kennedy")]
+    public static void SlashInEnglishPersonNames_IsAMiddleDot_WhenChosen(string typed, string expected)
+    {
+        var k = new Keyboard(live: true) { Symbols = { ["/"] = "・" } };
+        k.Type(typed + "\n");
+        Assert.Equal(expected, k.Host.Document);
+    }
+
     // 入力欄の先頭のコマンドは、・ を選んでいても打ったまま
     [Theory]
     [InlineData("/help", "/help")]
