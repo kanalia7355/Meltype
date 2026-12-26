@@ -23,6 +23,10 @@ public static class LigatureTypingTests
     [InlineData(LigatureStyle.Math, "sore>=", "それ≥")]
     [InlineData(LigatureStyle.Math, "sore~=kore", "それ≈これ")]
     [InlineData(LigatureStyle.Math, "sore||", "それ‖")]
+    [InlineData(LigatureStyle.Math, "AB//CD", "AB∥CD")]
+    [InlineData(LigatureStyle.Math, "tyokusenn//tyokusenn", "ちょくせん∥ちょくせん")]
+    [InlineData(LigatureStyle.Math, "x/<y", "x≮y")]
+    [InlineData(LigatureStyle.Math, "x/>y", "x≯y")]
     [InlineData(LigatureStyle.Math, "sore...", "それ…")]
     [InlineData(LigatureStyle.Math, "sore///", "それ⋯")]
     [InlineData(LigatureStyle.Math, "[[sore]]", "⟦それ⟧")]
@@ -59,6 +63,9 @@ public static class LigatureTypingTests
     // 保護区間
     [InlineData(LigatureStyle.Japanese, "file:///", "file:///")]
     [InlineData(LigatureStyle.Western, "https://example.com/a--b", "https://example.com/a--b")]
+    [InlineData(LigatureStyle.Math, "https://example.com", "https://example.com")]
+    // 平行は数学だけ
+    [InlineData(LigatureStyle.Japanese, "AB//CD", "AB//CD")]
     // 記号 1 つは「記号の形」
     [InlineData(LigatureStyle.Japanese, "[sore]", "「それ」")]
     public static void OtherSymbols_AreUnchanged(LigatureStyle style, string typed, string expected) => Assert.Equal(expected, Commit(style, typed));
@@ -130,6 +137,14 @@ public static class LigatureTypingTests
     [InlineData("5+-2", "5±2")]
     [InlineData("5-+2", "5∓2")]
     [InlineData("/=", "≠")]
+    [InlineData("x/~=y", "x≉y")]
+    [InlineData("x/<=y", "x≰y")]
+    [InlineData("x/>=y", "x≱y")]
+    [InlineData("x/->y", "x↛y")]
+    [InlineData("x/<-y", "x↚y")]
+    [InlineData("x/<->y", "x↮y")]
+    [InlineData("P/=>Q", "P⇏Q")]
+    [InlineData("P/<=>Q", "P⇎Q")]
     // ほかの記号と続けて打つ
     [InlineData("x=+-1", "x=±1")]
     [InlineData("|x|->0", "|x|→0")]

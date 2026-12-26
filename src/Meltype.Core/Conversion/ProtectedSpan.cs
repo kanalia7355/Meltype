@@ -188,8 +188,9 @@ internal static class ProtectedSpanScanner
             }
             return null;
         }
-        // 先頭の / (/// や単独の / は対象外)
-        if (raw[start] == '/' && start + 1 < raw.Length && IsPathElementStart(raw[start + 1]))
+        // 先頭の / (/// や単独の / は対象外)。/~ は、ユーザー名 (/~user) が続かなければパスでなく記号 (/~=)
+        if (raw[start] == '/' && start + 1 < raw.Length && IsPathElementStart(raw[start + 1]) &&
+            (raw[start + 1] != '~' || start + 2 < raw.Length && IsPathChar(raw[start + 2])))
         {
             var end = start + 1;
             while (end < raw.Length && IsPathChar(raw[end])) end++;

@@ -19,7 +19,7 @@ internal static class LigatureWindow
     /// <summary>設定「記号の合成」のすぐ後ろに置く行。</summary>
     public static Border Item(Window owner, SettingsStore store) =>
         Pages.Item("合成する記号", Pages.Hint("変換できる記号の一覧です。"),
-            SettingEditors.Button("開く…", async () => await Pages.Popup(owner, "合成する記号", 560, Content(store.Current.Ligatures))));
+            SettingEditors.Button("開く…", async () => await Pages.Popup(owner, "合成する記号", 680, Content(store.Current.Ligatures))));
 
     private static StackPanel Content(LigatureStyle chosen) =>
         Pages.Layout("合成する記号",
@@ -52,7 +52,7 @@ internal static class LigatureWindow
     {
         // 列は狭い窓で縮め、広い窓でも字どうしを見比べられる幅までにする
         var table = new Grid { ColumnDefinitions = { new(GridLength.Auto) { MinWidth = 88 } } };
-        foreach (var _ in Styles) table.ColumnDefinitions.Add(new(1, GridUnitType.Star) { MaxWidth = 128 });
+        foreach (var _ in Styles) table.ColumnDefinitions.Add(new(1, GridUnitType.Star) { MaxWidth = 184 });
 
         AddRow(new TextBlock { Text = "入力", Classes = { "hint" } }, style => new TextBlock { Text = SettingsCatalog.ChoiceName(typeof(LigatureStyle), style), Classes = { "hint" } });
         foreach (var row in SymbolLigature.All.Where(row => !row.IsCommon))
@@ -63,7 +63,17 @@ internal static class LigatureWindow
             {
                 var forms = pair.Select(ligature => ligature.For(style)).OfType<string>().ToList();
                 if (forms.Count == 0) return new TextBlock { Text = "変換しない", Classes = { "hint" } };
-                var cell = new TextBlock { Text = string.Join(" ", forms), Classes = { "hint", "symbol" } };
+                // 形だけでは見分けにくい字 (… と ⋯、– と —) があるので、横に LaTeX のコマンドか名前を出す
+                var cell = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Background = Brushes.Transparent,
+                    Children =
+                    {
+                        new TextBlock { Text = string.Join(" ", forms), Classes = { "hint", "symbol" }, Width = 44, VerticalAlignment = VerticalAlignment.Center },
+                        new TextBlock { Text = string.Join(" ", forms.Select(SymbolName.Of).OfType<SymbolName>().Select(Label).Distinct()), Classes = { "hint" }, VerticalAlignment = VerticalAlignment.Center },
+                    },
+                };
                 ToolTip.SetTip(cell, Tip(forms));
                 return cell;
             });
@@ -72,24 +82,27 @@ internal static class LigatureWindow
 
         static string Closing(SymbolLigature open) => open.Typed.Replace('<', '>').Replace('[', ']');
 
-        void AddRow(TextBlock typed, Func<LigatureStyle, TextBlock> cell)
+        // 開きと閉じの記号は 1 つにまとめる (始めギュメ・終わりギュメ → ギュメ)
+        static string Label(SymbolName symbol) => symbol.Latex ?? symbol.Name.Replace("始め", "").Replace("終わり", "");
+
+        void AddRow(TextBlock typed, Func<LigatureStyle, Control> cell)
         {
             table.RowDefinitions.Add(new(GridLength.Auto) { MinHeight = 26 });
             Add(typed, 0);
             for (var i = 0; i < Styles.Length; i++)
             {
-                var text = cell(Styles[i]);
-                text.Classes.Set("chosen", Styles[i] == chosen);
-                Add(text, i + 1);
+                var control = cell(Styles[i]);
+                (control is StackPanel { Children: [var symbol, ..] } ? symbol : control).Classes.Set("chosen", Styles[i] == chosen);
+                Add(control, i + 1);
             }
         }
 
-        void Add(TextBlock text, int column)
+        void Add(Control control, int column)
         {
-            text.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetRow(text, table.RowDefinitions.Count - 1);
-            Grid.SetColumn(text, column);
-            table.Children.Add(text);
+            control.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetRow(control, table.RowDefinitions.Count - 1);
+            Grid.SetColumn(control, column);
+            table.Children.Add(control);
         }
     }
 }
