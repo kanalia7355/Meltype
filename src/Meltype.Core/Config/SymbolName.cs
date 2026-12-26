@@ -14,6 +14,19 @@ public sealed record SymbolName(string Name, string Description)
 {
     private static readonly FrozenDictionary<Rune, SymbolName> All = new Dictionary<char, SymbolName>
     {
+        ['→'] = new("右向き矢印", @"手順・変化・写像 f: A → B (\to)"),
+        ['←'] = new("左向き矢印", @"逆向きの手順、代入 (\leftarrow)"),
+        ['↔'] = new("左右矢印", @"双方向の関係や対応 (\leftrightarrow)"),
+        ['⇒'] = new("ならば", @"左が成り立てば右も成り立つ (\Rightarrow)"),
+        ['⇔'] = new("同値", @"左と右が互いに成り立つ (\Leftrightarrow)"),
+        ['≠'] = new("等号否定", @"等しくない (\neq)"),
+        ['≒'] = new("ほとんど等しい", @"近似。日本の教科書などで使われる形 (\fallingdotseq)"),
+        ['≔'] = new("定義", @"左を右で定義する (\coloneqq)"),
+        ['±'] = new("正負符号", @"プラスとマイナスの両方、誤差の範囲 (\pm)"),
+        ['∓'] = new("負正符号", @"± と上下の順を合わせて使う (\mp)"),
+        ['∧'] = new("及び", @"論理積。両方が成り立つ (\land)"),
+        ['∨'] = new("又は", @"論理和。少なくとも一方が成り立つ (\lor)"),
+        ['⊥'] = new("垂直", @"直線や面が直角に交わる。論理では矛盾 (\perp、\bot)"),
         ['≪'] = new("非常に小さい", @"左が右よりはるかに小さい (\ll)"),
         ['≫'] = new("非常に大きい", @"左が右よりはるかに大きい (\gg)"),
         ['《'] = new("始め二重山括弧", "書名・作品名や、強調する語を囲む"),

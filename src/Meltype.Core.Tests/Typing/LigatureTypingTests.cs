@@ -48,7 +48,7 @@ public static class LigatureTypingTests
 
     [Theory]
     // 余りの出る記号の並びは、別の記号として打っている
-    [InlineData(LigatureStyle.Math, "sore<=>", "それ＜＝＞")]
+    [InlineData(LigatureStyle.Math, "sore>>=", "それ＞＞＝")]
     [InlineData(LigatureStyle.Japanese, "sore<<<", "それ＜＜＜")]
     // 1 つの - は長音
     [InlineData(LigatureStyle.Japanese, "sa-ba-", "さーばー")]
@@ -97,12 +97,62 @@ public static class LigatureTypingTests
             {
                 // 入力欄の先頭の /// は、/command と同じくアプリに渡す (#193)
                 var k = new Keyboard { Ligatures = style, SigilWords = false };
-                k.Type(row.Typed + " ");
+                k.Type(row.Typed);
+                // 「しない」の _|_ は、_ の入った語 (a_b) と同じく Space で打ったまま確定するので、Shift+Space で変換する
+                var shift = style == LigatureStyle.Off && row.Typed.Contains('_');
+                if (shift) k.Key(VirtualKeys.LShift);
+                k.Press(VirtualKeys.Space);
+                if (shift) k.Key(VirtualKeys.LShift, up: true);
                 var candidates = k.Host.View!.Candidates;
                 foreach (var form in new[] { row.Math, row.Japanese, row.Western, row.Typed }.OfType<string>())
                     Assert.True(candidates.Contains(form), $"{style} の {row.Typed} の候補に {form} が無い: {string.Join(" ", candidates)}");
             }
         }
+    }
+
+    // どの設定でも同じ字にする記号
+    [Theory]
+    [InlineData("sore->kore", "それ→これ")]
+    [InlineData("sore<-kore", "それ←これ")]
+    [InlineData("sore<->kore", "それ↔これ")]
+    [InlineData("sore=>kore", "それ⇒これ")]
+    [InlineData("sore<=>kore", "それ⇔これ")]
+    [InlineData("sore/=kore", "それ≠これ")]
+    [InlineData("sore~=kore", "それ≒これ")]
+    [InlineData("sore:=kore", "それ≔これ")]
+    [InlineData("P/\\Q", "P∧Q")]
+    [InlineData("P\\/Q", "P∨Q")]
+    [InlineData("a_|_b", "a⊥b")]
+    [InlineData("x->y", "x→y")]
+    [InlineData("x/=y", "x≠y")]
+    [InlineData("5+-2", "5±2")]
+    [InlineData("5-+2", "5∓2")]
+    [InlineData("/=", "≠")]
+    // ほかの記号と続けて打つ
+    [InlineData("x=+-1", "x=±1")]
+    [InlineData("|x|->0", "|x|→0")]
+    // かなの後ろの 1 つ目の - は、残りが矢印なら長音
+    [InlineData("sa-ba-->", "さーばー→")]
+    [InlineData("sa-ba-=>", "さーばー⇒")]
+    public static void CommonLigatures_AreTheSameInEveryStyle(string typed, string expected)
+    {
+        foreach (var style in new[] { LigatureStyle.Math, LigatureStyle.Japanese, LigatureStyle.Western }) Assert.Equal(expected, Commit(style, typed));
+    }
+
+    // 同じ文章で別の意味で打つ並びは、「しない」と同じ字にする
+    [Theory]
+    [InlineData("x<-1")]
+    [InlineData("sore<-1")]
+    [InlineData("|x|=3")]
+    [InlineData("|x|-1")]
+    [InlineData("x!=y")]
+    [InlineData("sore======")]
+    [InlineData("<b></b>")]
+    [InlineData("foo_bar")]
+    [InlineData("https://example.com/a->b")]
+    public static void SymbolsWithAnotherMeaning_StayTheSame(string typed)
+    {
+        foreach (var style in new[] { LigatureStyle.Math, LigatureStyle.Japanese, LigatureStyle.Western }) Assert.Equal(Commit(LigatureStyle.Off, typed), Commit(style, typed));
     }
 
     // 「しない」で /// を … にしたい人は、→ で /// の文節を選んで候補から選ぶ

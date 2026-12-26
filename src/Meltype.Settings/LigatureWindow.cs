@@ -9,8 +9,8 @@ using Meltype.Config;
 namespace Meltype.SettingsApp;
 
 /// <summary>
-/// 設定「記号の合成」(<see cref="Settings.Ligatures"/>) で変わる記号の表 (<see cref="SymbolLigature.All"/>) を出す窓。
-/// 読むだけの表なので説明と同じ見た目にし、選んでいる設定の列だけ文字を濃くする。開きと閉じの記号は 1 行にまとめる。
+/// 設定「記号の合成」(<see cref="Settings.Ligatures"/>) で変わる記号 (<see cref="SymbolLigature.All"/>) の一覧を出す窓。
+/// どの設定でも同じ記号を主に見せ、設定によって変わる記号の表は、その差分なので説明と同じ見た目にして下に置く。
 /// </summary>
 internal static class LigatureWindow
 {
@@ -18,9 +18,35 @@ internal static class LigatureWindow
 
     /// <summary>設定「記号の合成」のすぐ後ろに置く行。</summary>
     public static Border Item(Window owner, SettingsStore store) =>
-        Pages.Item("合成する記号", Pages.Hint("設定によって変わる記号の一覧です。"),
-            SettingEditors.Button("開く…", async () => await Pages.Popup(owner, "合成する記号", 560,
-                Pages.Layout("設定によって変わる記号", "どの列の記号も、設定にかかわらず Space の候補から選べます。", Pages.Card(Table(store.Current.Ligatures))))));
+        Pages.Item("合成する記号", Pages.Hint("変換できる記号の一覧です。"),
+            SettingEditors.Button("開く…", async () => await Pages.Popup(owner, "合成する記号", 560, Content(store.Current.Ligatures))));
+
+    private static StackPanel Content(LigatureStyle chosen) =>
+        Pages.Layout("合成する記号",
+            chosen == LigatureStyle.Off ? "「しない」のときは、変換候補から選んだときだけ変わります。" : "",
+            Pages.Card(Common()),
+            Pages.Hint("設定によって変わる記号 (ほかの列の記号も変換候補から選べます)"),
+            Table(chosen));
+
+    /// <summary>どの設定でも同じ記号。</summary>
+    private static WrapPanel Common()
+    {
+        var list = new WrapPanel { ItemWidth = 116, ItemHeight = 32 };
+        foreach (var row in SymbolLigature.All.Where(row => row.IsCommon))
+        {
+            var form = row.Math!;
+            var symbol = new TextBlock { Text = form, Classes = { "symbol" }, VerticalAlignment = VerticalAlignment.Center };
+            var typed = new TextBlock { Text = row.Typed, Classes = { "hint" }, FontFamily = new FontFamily("monospace"), Width = 40, VerticalAlignment = VerticalAlignment.Center };
+            // 文字の無い所でも説明を出すために、背景を透明で塗る
+            var cell = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Children = { typed, symbol } };
+            ToolTip.SetTip(cell, Tip([form]));
+            list.Children.Add(cell);
+        }
+        return list;
+    }
+
+    private static string Tip(IEnumerable<string> forms) =>
+        string.Join("\n", forms.Select(SymbolName.Of).OfType<SymbolName>().Select(name => $"{name.Name}: {name.Description}"));
 
     private static Grid Table(LigatureStyle chosen)
     {
@@ -29,7 +55,7 @@ internal static class LigatureWindow
         foreach (var _ in Styles) table.ColumnDefinitions.Add(new(1, GridUnitType.Star) { MaxWidth = 128 });
 
         AddRow(new TextBlock { Text = "入力", Classes = { "hint" } }, style => new TextBlock { Text = SettingsCatalog.ChoiceName(typeof(LigatureStyle), style), Classes = { "hint" } });
-        foreach (var row in SymbolLigature.All)
+        foreach (var row in SymbolLigature.All.Where(row => !row.IsCommon))
         {
             if (SymbolLigature.All.Any(open => open != row && Closing(open) == row.Typed)) continue;
             SymbolLigature[] pair = [row, .. SymbolLigature.All.Where(close => close != row && close.Typed == Closing(row))];
@@ -38,7 +64,7 @@ internal static class LigatureWindow
                 var forms = pair.Select(ligature => ligature.For(style)).OfType<string>().ToList();
                 if (forms.Count == 0) return new TextBlock { Text = "変換しない", Classes = { "hint" } };
                 var cell = new TextBlock { Text = string.Join(" ", forms), Classes = { "hint", "symbol" } };
-                ToolTip.SetTip(cell, string.Join("\n", forms.Select(SymbolName.Of).OfType<SymbolName>().Select(name => $"{name.Name}: {name.Description}")));
+                ToolTip.SetTip(cell, Tip(forms));
                 return cell;
             });
         }

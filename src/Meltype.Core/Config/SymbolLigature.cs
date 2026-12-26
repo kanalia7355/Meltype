@@ -23,8 +23,23 @@ public enum LigatureStyle
 /// </summary>
 public sealed record SymbolLigature(string Typed, string? Math, string? Japanese, string? Western)
 {
+    // 同じ文章で別の意味で打つ並びは入れない: |= |- |_ (|x|=3・|x|-1・|x|_2)、=== (区切り線)、!= (/= が ≠ の見た目どおり)
     public static readonly ImmutableArray<SymbolLigature> All =
     [
+        Common("->", "→"),
+        Common("<-", "←"),
+        Common("<->", "↔"),
+        Common("=>", "⇒"),
+        Common("<=>", "⇔"),
+        Common("/=", "≠"),
+        Common("~=", "≒"),
+        Common(":=", "≔"),
+        Common("+-", "±"),
+        Common("-+", "∓"),
+        Common("/\\", "∧"),
+        Common("\\/", "∨"),
+        Common("_|_", "⊥"),
+        Common("...", "…"),
         new("<<", "≪", "《", "«"),
         new(">>", "≫", "》", "»"),
         new("<=", "≤", "≦", "≤"),
@@ -32,11 +47,15 @@ public sealed record SymbolLigature(string Typed, string? Math, string? Japanese
         new("||", "‖", "‖", null),
         new("--", null, "――", "–"),
         new("---", null, null, "—"),
-        new("...", "…", "…", "…"),
         new("///", "⋯", "…", null),
         new("[[", "⟦", "【", null),
         new("]]", "⟧", "】", null),
     ];
+
+    private static SymbolLigature Common(string typed, string form) => new(typed, form, form, form);
+
+    /// <summary>「しない」のほかの、どの設定でも同じ字にするか。</summary>
+    public bool IsCommon => Math is not null && Math == Japanese && Japanese == Western;
 
     /// <summary>続けて打った数だけ字を増やす記号か (...... → ……)。</summary>
     public bool Repeats => Typed is "..." or "///";

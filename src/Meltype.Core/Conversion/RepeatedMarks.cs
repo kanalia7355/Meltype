@@ -20,8 +20,8 @@ internal static partial class RepeatedMarks
 
     internal static bool Is(string part) => Runs().IsMatch(part) || Ligatures.Is(part);
 
-    /// <summary>続けて打った記号 run の文節。最初の候補は設定 style の字で、設定が関わらない記号なら打ったまま。ほかの設定の字も候補に出す。</summary>
-    internal static Clause.Japanese Clause(string run, LigatureStyle style, ConversionEnv env)
+    /// <summary>続けて打った記号 run の文節。最初の候補は設定の字で、設定が関わらない記号なら打ったまま。ほかの設定の字も候補に出す。</summary>
+    internal static Clause Clause(string run, CompositionTextState text, ConversionEnv env)
     {
         // 文節の読みは打った文字にする。読みが 。 、 だけの文節は、表示するときに句読点に戻される (EngineClauses.WithSymbolWidths)
         var typed = run.Replace('。', '.').Replace('、', ',');
@@ -34,10 +34,11 @@ internal static partial class RepeatedMarks
             ',' => new string(comma, typed.Length),
             _ => null,
         };
-        var clause = new Clause.Japanese(typed, ClauseCandidates.Distinct([.. env.Sources.UserDictionary?.Lookup(typed) ?? [], .. new[] { Ligatures.Form(typed, style) }.OfType<string>(), typed,
+        var clause = new Clause.Japanese(typed, ClauseCandidates.Distinct([.. env.Sources.UserDictionary?.Lookup(typed) ?? [], .. new[] { Ligatures.Form(typed, text.Options.Ligatures) }.OfType<string>(), typed,
             .. Ligatures.Forms(typed), .. env.Sources.Candidates?.Lookup(typed) ?? [], .. new[] { marks }.OfType<string>(), ToFullWidth(typed)]));
         // Mozc は最後の / だけを変換した候補 (//➗️) を返す
-        return typed[0] == '/' ? clause with { EngineCandidates = [] } : clause;
+        if (typed[0] == '/') clause = clause with { EngineCandidates = [] };
+        return EngineClauses.PreferLearned(text, env, clause, typed);
     }
 
     [GeneratedRegex("(。{3,}|、{3,}|\\.{3,}|,{3,})")]
