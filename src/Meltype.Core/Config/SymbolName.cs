@@ -20,6 +20,7 @@ public sealed record SymbolName(string Name, string Description)
         ['⇒'] = new("ならば", @"左が成り立てば右も成り立つ (\Rightarrow)"),
         ['⇔'] = new("同値", @"左と右が互いに成り立つ (\Leftrightarrow)"),
         ['≠'] = new("等号否定", @"等しくない (\neq)"),
+        ['≈'] = new("ほとんど等しい (二重波線)", @"近似。国際的に使われる形 (\approx)"),
         ['≒'] = new("ほとんど等しい", @"近似。日本の教科書などで使われる形 (\fallingdotseq)"),
         ['≔'] = new("定義", @"左を右で定義する (\coloneqq)"),
         ['±'] = new("正負符号", @"プラスとマイナスの両方、誤差の範囲 (\pm)"),
