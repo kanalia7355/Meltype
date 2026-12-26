@@ -130,9 +130,9 @@ public static class BackgroundConversionTests
         // 人名の答えは、/ の前後の部分の答えとは別の依頼。届く順に関わらず、最後は人名を見せる
         using var converter = new BackgroundCallbackConverter((reading, _) => [new ConversionClause(reading, reading == "いーろんますく" ? "イーロン・マスク" : KanaChars.ToKatakana(reading))]);
         var session = Session(converter);
-        SessionFacadeTests.Type(session, "i-ronn/masuku");
-        SessionResult? refreshed = null;
-        Assert.True(SpinWait.SpinUntil(() => (refreshed = session.RefreshConversion())?.View?.Text == "イーロン・マスク", 5000), $"人名を見せる ({refreshed?.View?.Text})");
+        // 打っている間にすべての答えが届くと、最後の打鍵がもう人名を見せていて、再描画は何も返さない
+        var shown = SessionFacadeTests.Type(session, "i-ronn/masuku")[^1].View?.Text;
+        Assert.True(SpinWait.SpinUntil(() => (shown = session.RefreshConversion()?.View?.Text ?? shown) == "イーロン・マスク", 5000), $"人名を見せる ({shown})");
     }
 
     [Fact]
