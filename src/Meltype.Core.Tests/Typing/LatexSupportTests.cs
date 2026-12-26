@@ -82,7 +82,7 @@ public static class LatexSupportTests
     [Theory]
     [InlineData("->", "→", @"\to")]
     [InlineData("/=", "≠", @"\neq")]
-    [InlineData("/~=", "≉", @"\napprox")]
+    [InlineData("~/=", "≉", @"\napprox")]
     [InlineData("//", "∥", @"\parallel")]
     [InlineData("||", "‖", @"\Vert")]
     [InlineData("_|_", "⊥", @"\perp")]

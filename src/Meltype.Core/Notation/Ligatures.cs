@@ -73,12 +73,20 @@ internal static partial class Ligatures
             var row = SymbolLigature.All.Where(row => row.For(style) is not null && rest.StartsWith(row.Typed, StringComparison.Ordinal)).MaxBy(row => row.Typed.Length);
             parts.Add(row?.Typed ?? rest[..1]);
         }
-        return parts.Zip(parts.Skip(1)).Any(p => (!Is(p.First) || !Is(p.Second)) && Joined(p.First, p.Second)) ? null : parts;
+        var boundary = 0;
+        foreach (var (left, right) in parts.Zip(parts.Skip(1)))
+        {
+            boundary += left.Length;
+            if ((!Is(left) || !Is(right)) && Joined(run, boundary, left.Length)) return null;
+        }
+        return parts;
     }
 
-    /// <summary>left の終わりと right の始めが、つながった 1 つの記号に読めるか: 同じ字が続く (&lt;&lt;|&lt;) か、またいで表の行になる (--|&gt; の -&gt;)。</summary>
-    private static bool Joined(string left, string right) =>
-        left[^1] == right[0] || SymbolLigature.All.Any(row => row.Typed.StartsWith($"{left[^1]}{right[0]}", StringComparison.Ordinal));
+    /// <summary>run の boundary の前後 (前の部分の長さは left) が、つながった 1 つの記号に読めるか: 同じ字が続く (&lt;&lt;|&lt;) か、またいで表の行がある (--|&gt; の -&gt;)。</summary>
+    private static bool Joined(string run, int boundary, int left) =>
+        run[boundary - 1] == run[boundary] ||
+        Enumerable.Range(boundary - left, left).Any(start => SymbolLigature.All.Any(row =>
+            start + row.Typed.Length > boundary && string.CompareOrdinal(run, start, row.Typed, 0, row.Typed.Length) == 0));
 
     // : の後ろの / は URL (file:///)
     [GeneratedRegex(@"(?::(?!/)|(?<!:)/|[-<>=+~|_\\])+|[\[\]]+|\.{3,}")]
