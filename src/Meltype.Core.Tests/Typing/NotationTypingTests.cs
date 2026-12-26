@@ -109,11 +109,14 @@ public static class NotationTypingTests
     [Fact]
     public static void Slash_AsMiddleDot_WhenEnabled()
     {
-        // #122: 設定「記号の形」で / に ・ を選んだら、かなの後ろの / は ・。英字・数字の後ろ・打ち始めは / のまま。自動なら今までどおり /
+        // #122: 設定「記号の形」で / に ・ を選んだら、/ は語の区切りの ・。数字の間・URL・パスは / のまま。自動なら今までどおり /
         foreach (var (typed, on, expected) in new[]
         {
             ("iron/masuku", true, "いろん・ますく"), ("iron/masuku", false, "いろん/ますく"),
-            ("3/4", true, "3/4"), ("/help", true, "/help"), ("and/or", true, "and/or"),
+            ("3/4", true, "3/4"), ("/help", true, "/help"), ("and/or", true, "and・or"), ("and/or", false, "and/or"),
+            ("Steve/Jobs", true, "Steve・Jobs"), ("kuro/do/ra/rossyu", true, "くろ・ど・ら・ろっしゅ"), ("GitHub/nihongo", true, "GitHub・にほんご"),
+            ("12/25ni", true, "12/25に"), ("https://example.com/a/b", true, "https://example.com/a/b"), ("~/src/app", true, "~/src/app"),
+            ("/", true, "・"), ("///", true, "・・・"), ("sore///", true, "それ・・・"), ("and///", true, "and・・・"), ("/", false, "/"),
         })
         {
             var k = new Keyboard { SigilWords = false }; // 先頭の /help は #193 でそのまま入力になるので切って比べる
@@ -122,6 +125,36 @@ public static class NotationTypingTests
             Assert.Equal(expected, k.Host.Document, $"{typed} ({(on ? "ON" : "OFF")})");
         }
     }
+    // 入力欄の先頭のコマンドは、・ を選んでいても打ったまま
+    [Theory]
+    [InlineData("/help", "/help")]
+    [InlineData("/usr/bin", "/usr/bin")]
+    [InlineData("/kyou", "・きょう")]
+    public static void CommandAtTheStartOfTheField_IsUnchanged_WhenMiddleDotIsChosen(string typed, string expected)
+    {
+        var k = new Keyboard(live: true) { Symbols = { ["/"] = "・" } };
+        k.Type(typed + "\n");
+        Assert.Equal(expected, k.Host.Document);
+    }
+
+    // 確定した語のすぐ後ろで打ち始めた / も、語の区切り。空白の後ろはコマンド・パス
+    [Theory]
+    [InlineData("クロ", "/do", "・ど")]
+    [InlineData("Steve", "/Jobs", "・Jobs")]
+    [InlineData("それ", "///", "・・・")]
+    [InlineData("3", "/4", "/4")]
+    [InlineData("cd ", "/usr", "/usr")]
+    public static void SlashAfterACommittedWord_IsAMiddleDot_WhenChosen(string before, string typed, string expected)
+    {
+        foreach (var live in new[] { true, false })
+        {
+            var k = new Keyboard(live: live) { SigilWords = false, Symbols = { ["/"] = "・" } };
+            k.Host.PrecedingText = before;
+            k.Type(typed + "\n");
+            Assert.Equal(expected, k.Host.Document);
+        }
+    }
+
     [Fact]
     public static void Comma_AtEnd_DoesNotBreakFollowingInput()
     {

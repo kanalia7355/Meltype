@@ -50,7 +50,7 @@ internal sealed record CompositionEnv(CompositionDetector Detector, ConversionSe
     /// <summary>入力欄で選んでいる文字 (変換キーで再変換する。フロントが送ってきたもの)。</summary>
     public string? Selection { get; init; }
 
-    /// <summary>このキーで始める入力の、打ち始めの / を中黒 (・) にするか (<see cref="CompositionTextState.SlashAtStart"/>)。</summary>
+    /// <summary>このキーで始める入力の、打ち始めの / を中黒 (・) にするか (<see cref="CompositionTextState.StartingSlash"/>)。</summary>
     public bool SlashAtStart { get; init; }
 
     /// <summary>漢字かな交じりの文の読み (再変換)。分からなければ null。</summary>
