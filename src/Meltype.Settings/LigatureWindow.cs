@@ -16,10 +16,13 @@ internal static class LigatureWindow
 {
     private static readonly LigatureStyle[] Styles = [LigatureStyle.Math, LigatureStyle.Japanese, LigatureStyle.Western];
 
+    /// <summary>表の中に、形だけでは見分けられない別の字があるもの。横に名前を出す。</summary>
+    private const string Lookalikes = "…⋯∥‖–—―";
+
     /// <summary>設定「記号の合成」のすぐ後ろに置く行。</summary>
     public static Border Item(Window owner, SettingsStore store) =>
         Pages.Item("合成する記号", Pages.Hint("変換できる記号の一覧です。"),
-            SettingEditors.Button("開く…", async () => await Pages.Popup(owner, "合成する記号", 680, Content(store.Current.Ligatures))));
+            SettingEditors.Button("開く…", async () => await Pages.Popup(owner, "合成する記号", 640, Content(store.Current.Ligatures))));
 
     private static StackPanel Content(LigatureStyle chosen) =>
         Pages.Layout("合成する記号",
@@ -52,7 +55,7 @@ internal static class LigatureWindow
     {
         // 列は狭い窓で縮め、広い窓でも字どうしを見比べられる幅までにする
         var table = new Grid { ColumnDefinitions = { new(GridLength.Auto) { MinWidth = 88 } } };
-        foreach (var _ in Styles) table.ColumnDefinitions.Add(new(1, GridUnitType.Star) { MaxWidth = 184 });
+        foreach (var _ in Styles) table.ColumnDefinitions.Add(new(1, GridUnitType.Star) { MaxWidth = 172 });
 
         AddRow(new TextBlock { Text = "入力", Classes = { "hint" } }, style => new TextBlock { Text = SettingsCatalog.ChoiceName(typeof(LigatureStyle), style), Classes = { "hint" } });
         foreach (var row in SymbolLigature.All.Where(row => !row.IsCommon))
@@ -63,17 +66,10 @@ internal static class LigatureWindow
             {
                 var forms = pair.Select(ligature => ligature.For(style)).OfType<string>().ToList();
                 if (forms.Count == 0) return new TextBlock { Text = "変換しない", Classes = { "hint" } };
-                // 形だけでは見分けにくい字 (… と ⋯、– と —) があるので、横に LaTeX のコマンドか名前を出す
-                var cell = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Background = Brushes.Transparent,
-                    Children =
-                    {
-                        new TextBlock { Text = string.Join(" ", forms), Classes = { "hint", "symbol" }, Width = 44, VerticalAlignment = VerticalAlignment.Center },
-                        new TextBlock { Text = string.Join(" ", forms.Select(SymbolName.Of).OfType<SymbolName>().Select(Label).Distinct()), Classes = { "hint" }, VerticalAlignment = VerticalAlignment.Center },
-                    },
-                };
+                var cell = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent };
+                cell.Children.Add(new TextBlock { Text = string.Join(" ", forms), Classes = { "hint", "symbol" }, MinWidth = 44, VerticalAlignment = VerticalAlignment.Center });
+                if (forms is [var form] && Lookalikes.Contains(form[0]) && SymbolName.Of(form) is { } name)
+                    cell.Children.Add(new TextBlock { Text = name.Name, Classes = { "hint" }, VerticalAlignment = VerticalAlignment.Center });
                 ToolTip.SetTip(cell, Tip(forms));
                 return cell;
             });
@@ -81,9 +77,6 @@ internal static class LigatureWindow
         return table;
 
         static string Closing(SymbolLigature open) => open.Typed.Replace('<', '>').Replace('[', ']');
-
-        // 開きと閉じの記号は 1 つにまとめる (始めギュメ・終わりギュメ → ギュメ)
-        static string Label(SymbolName symbol) => symbol.Latex ?? symbol.Name.Replace("始め", "").Replace("終わり", "");
 
         void AddRow(TextBlock typed, Func<LigatureStyle, Control> cell)
         {

@@ -3,6 +3,7 @@
 
 using Meltype.Config;
 using Meltype.Conversion;
+using Meltype.Conversion.Utility;
 using Meltype.Dictionary;
 using Meltype.Notation;
 
@@ -11,6 +12,14 @@ namespace Meltype.Composition;
 /// <summary>変換中の表示: 文節・候補の一覧・候補の注記と意味。</summary>
 internal static class ConvertingPresentation
 {
+    /// <summary>選んでいる候補の説明: 意味と、記号なら次から使える LaTeX のコマンド。</summary>
+    private static string? CandidateDescription(CompositionEnv env, ChosenClause clause) =>
+        string.Join("\n", new[] { CandidateMeaning(env, clause), LatexHint(clause) }.OfType<string>()) is { Length: > 0 } text ? text : null;
+
+    // Space だけでは、LaTeX の本文を書けるように変換しない。コマンドを打って変換しているときは出さない
+    private static string? LatexHint(ChosenClause clause) =>
+        LatexSymbolConversion.CommandFor(clause.Text) is { } command && !clause.Candidates.Contains(command) ? $"{command} と打って Shift+Space でも変換できます" : null;
+
     /// <summary>選んでいる候補の意味: 続けて打った記号の字 (設定「記号の合成」) の使う場面、日本語の意味 (ウィクショナリー)、無ければ英訳 (JMdict)。</summary>
     private static string? CandidateMeaning(CompositionEnv env, ChosenClause clause) =>
         (Ligatures.Is(clause.Reading) ? SymbolName.Of(clause.Text)?.Description : null) ?? env.Services.Meanings?.Lookup(clause.Text, clause.IsEnglish ? null : clause.Reading) ?? env.Services.Translations?.Meaning(clause.Text);
@@ -49,7 +58,7 @@ internal static class ConvertingPresentation
             clauses,
             conversion.Selected,
             CandidateNotes(selected),
-            CandidateMeaning(env, selected),
+            CandidateDescription(env, selected),
             ViewParts.Suggestion(CompositionSpelling.MisspellingSuggestion(input, env)),
             Typed: ViewParts.TypedKeys(input, conversion, env),
             Committed: ComposedText.Concat(clauses), ContextHint: contextHint, Colors: selected.Colors);

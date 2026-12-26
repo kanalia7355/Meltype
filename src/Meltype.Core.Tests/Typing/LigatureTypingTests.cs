@@ -210,7 +210,7 @@ public static class LigatureTypingTests
         Assert.Equal("三点リーダー", Note("…"));
         Assert.Equal("U+3002", Note("。。。"));
         Assert.Equal("半角", Note("..."));
-        Assert.Equal(SymbolName.Of("…")!.Description, view.Meaning);
+        Assert.Equal(SymbolName.Of("…")!.Description + "\n\\ldots と打って Shift+Space でも変換できます", view.Meaning);
     }
 
     [Fact]
