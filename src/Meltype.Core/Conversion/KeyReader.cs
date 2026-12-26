@@ -132,6 +132,8 @@ internal static class KeyReader
             state.Units.Add(new CompositionUnit("・", "/"));
             return;
         }
+        // / を続けて打ったら中黒 1 つではないので、打ったままの読みに戻す (/// を ・// にしない)。「記号の形」で ・ を選んでいれば ・・・ のまま
+        if (c == '/' && state.Units is [{ Kana: "・", Raw: "/" } first] && state.State.Options.Symbols.Fixed('/', closing: false) != '・') state.Units[0] = first with { Kana = "/" };
         // 記号は打った半角のまま読みにし、日本語の中の形は表示・確定するときに決める (NotationRules.Show)。- は JoinHyphens、, . は TypedMarks が決める。
         state.Units.Add(new CompositionUnit(c == '-' ? HyphenKana(state, env, state.Units.Count, joins: false) : c.ToString(), c.ToString()));
     }

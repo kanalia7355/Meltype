@@ -189,6 +189,17 @@ public static class LigatureTypingTests
         Assert.EndsWith("…", k.Host.Document);
     }
 
+    // 空の入力欄で打ち始めた / は ・ にするが、続けて打った / は打ったまま
+    [Theory]
+    [InlineData("/", "・")]
+    [InlineData("//", "//")]
+    [InlineData("///", "///")]
+    [InlineData("///sore", "///それ")]
+    public static void Off_SlashesAtTheStartOfTheField(string typed, string expected)
+    {
+        foreach (var live in new[] { true, false }) Assert.Equal(expected, Commit(LigatureStyle.Off, typed, live));
+    }
+
     // 「記号の形」で / を ・ にした人は、/// で中点を並べられる
     [Theory]
     [InlineData(true)]
