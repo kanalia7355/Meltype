@@ -1,0 +1,17 @@
+# / で区切って打った人名は、記号の形の設定に関わらず ・ でつなぐ
+i-ronn/masuku	イーロン・マスク
+i-ronn/masukuha	イーロン・マスクは
+i-ronn/masukunokaisya	イーロン・マスクの会社
+jonn/sumisu	ジョン・スミス
+biru/geitsu	ビル・ゲイツ
+maikeru/jakusonn	マイケル・ジャクソン
+aruberuto/ainnshutainn	アルベルト・アインシュタイン
+reonarudo/da/vinnchi	レオナルド・ダ・ヴィンチ
+finnsennto/fann/gohho	フィンセント・ファン・ゴッホ
+i-ronn/masuku/biru/geitsu	イーロン・マスク/ビル・ゲイツ
+# 人名でない語の間は / のまま
+ke-ki/ko-hi-	ケーキ/コーヒー
+furannsu/doitsu	フランス/ドイツ
+purasu/mainasu	プラス/マイナス
+kuraiannto/sa-ba-	クライアント/サーバー
+toukyou/oosaka	東京/大阪

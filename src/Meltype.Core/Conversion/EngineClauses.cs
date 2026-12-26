@@ -117,6 +117,12 @@ internal static class EngineClauses
     /// <summary><see cref="ConvertJapaneseSegment"/> の、続けて打った記号 (<see cref="RepeatedMarks"/>) のほかの部分。</summary>
     private static List<Clause> ConvertPart(CompositionTextState text, ConversionEnv env, string kana, string before, ConversionUse use)
     {
+        // Zenzai には頼まない (人名かを Mozc の候補で決める)
+        if (MiddleDotNames.Find(env, kana, reading => Engine(env, reading, before: null, ConversionUse.Alternative)) is var (nameStart, nameEnd, name))
+        {
+            List<Clause> head = nameStart > 0 ? [.. ConvertPart(text, env, kana[..nameStart], before, use), name] : [name];
+            return nameEnd < kana.Length ? [.. head, .. ConvertPart(text, env, kana[nameEnd..], before + string.Concat(head.Select(c => c.First)), use)] : head;
+        }
         var keep = KeptChars(kana);
         if (keep.Any(k => k))
         {

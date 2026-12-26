@@ -125,6 +125,17 @@ public static class BackgroundConversionTests
     }
 
     [Fact]
+    public static void Live_ShowsTheNameWithAMiddleDot_WhenItsAnswerArrives()
+    {
+        // 人名の答えは、/ の前後の部分の答えとは別の依頼。届く順に関わらず、最後は人名を見せる
+        using var converter = new BackgroundCallbackConverter((reading, _) => [new ConversionClause(reading, reading == "いーろんますく" ? "イーロン・マスク" : KanaChars.ToKatakana(reading))]);
+        var session = Session(converter);
+        SessionFacadeTests.Type(session, "i-ronn/masuku");
+        SessionResult? refreshed = null;
+        Assert.True(SpinWait.SpinUntil(() => (refreshed = session.RefreshConversion())?.View?.Text == "イーロン・マスク", 5000), $"人名を見せる ({refreshed?.View?.Text})");
+    }
+
+    [Fact]
     public static void Live_ShowsTheAnsweredHead_UntilTheWholeReadingIsAnswered()
     {
         // #2797: 1 文字打つと、読み全体 (きょうは) の答えが届くまで、前の打鍵で漢字にして見せた所 (きょう) までかなに戻っていた
