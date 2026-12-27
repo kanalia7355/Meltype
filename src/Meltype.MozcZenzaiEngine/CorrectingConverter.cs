@@ -76,6 +76,13 @@ internal sealed class CorrectingConverter(IConversionEngine inner, ConversionHis
     {
         var shaped = await ShapedAsync(ask, kana, before, after, marks: true, cancel).ConfigureAwait(false);
         var parts = shaped is null ? [.. new ConversionClause(kana, kana).SplitAtMarks()] : FixSmallKana(shaped);
+        // 読み全体を覚えていれば (Mozc が ご|じ に分ける ごじ → 誤字)、1 つの文節にして下で当てる。前の版の conversions.json は、
+        // Meltype が読み全体を 1 文節にして選んだ変換も覚えていて、この学習になる。分けた答えは候補に残す
+        if (parts.Count > 1 && learning() && history.Get(kana) is not null)
+        {
+            var joined = string.Concat(parts.Select(p => p.Text));
+            parts = [new ConversionClause(kana, joined) { Candidates = [joined] }];
+        }
         var texts = parts.Select(p => NormalizeHalfWidth(p.Text, p.Reading)).ToList();
         var result = new List<ConversionClause>(parts.Count);
         var corrected = false;

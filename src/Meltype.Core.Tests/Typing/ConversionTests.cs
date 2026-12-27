@@ -323,6 +323,36 @@ public static class ConversionTests
         k.Type("toutennwo ");
         Assert.Equal("、を", k.Host.View!.Clauses![0], "前に選び直した変換が最初の候補になる");
     }
+
+    [Fact]
+    public static void LearnedWholeReading_IsUsedWhenTheEngineSplitsIt()
+    {
+        // 前の版の conversions.json は変換エンジンの学習になる。前の版は、変換エンジンが文節に分ける読み (ご|じ) を
+        // 読み全体の 1 文節にして選んだ変換 (ごじ → 誤字) も覚えて当てていた
+        var history = new ConversionHistory(null);
+        history.Remember("ごじ", "誤字");
+        foreach (var live in new[] { false, true })
+        {
+            var k = new Keyboard(live: live, history: history, converter: new SplitsGoji());
+            k.Type("goji ");
+            Assert.Equal("誤字", k.Showing ?? "", $"読み全体の学習を当てる (ライブ変換: {live})");
+            Assert.True(k.Host.View!.Candidates.Contains("五時"), "変換エンジンの答えも候補に残す: " + string.Join(",", k.Host.View.Candidates));
+        }
+        var longer = new Keyboard(history: history, converter: new SplitsGoji());
+        longer.Type("gojigaaru ");
+        Assert.True(longer.Showing?.StartsWith("五時", StringComparison.Ordinal) == true, "読みの一部の文節はつながない (前の版と同じ): " + longer.Showing);
+    }
+
+    /// <summary>ごじ を ご|じ の 2 文節に分ける変換エンジン (Mozc と同じ)。ほかの読みは FakeConverter。</summary>
+    private sealed class SplitsGoji : TestConverter
+    {
+        private readonly FakeConverter _converter = new();
+
+        public override IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? before) => hiragana.StartsWith("ごじ", StringComparison.Ordinal)
+            ? [new ConversionClause("ご", "五"), new ConversionClause("じ", "時"), .. hiragana.Length > 2 ? _converter.ConvertClauses(hiragana[2..], before) ?? [] : []]
+            : _converter.ConvertClauses(hiragana, before);
+    }
+
     [Fact]
     public static void LearningOff_RemembersNothing()
     {
