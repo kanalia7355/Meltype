@@ -4,6 +4,7 @@
 using System.Text;
 using Meltype.Conversion.Utility;
 using Meltype.Detection;
+using Meltype.Dictionary;
 using Meltype.Libraries.Chars;
 using Meltype.Rewriting;
 
@@ -169,6 +170,7 @@ internal static class Sentences
             _ => kana.Select(c => built.IndexOf(c)).DefaultIfEmpty(-1).Max() + 1 is var after && after > 0 ? after : built.Count,
         };
         var added = clause.Utility;
+        var reasons = clause.Reasons;
         foreach (var candidate in utility.Candidates)
         {
             // 普通の変換の候補にもある語 (読み全体の変換が引いたユーザー辞書の語) は、Prepend・AfterFirst なら足す位置まで上げる。
@@ -181,6 +183,7 @@ internal static class Sentences
             }
             else added = added.Add(candidate);
             built.Insert(at++, candidate);
+            if (!reasons.ContainsKey(candidate)) reasons = reasons.Add(candidate, CandidateNote.Utility);
             if (utility.RankingKeys.TryGetValue(candidate, out var key)) rankingKeys = rankingKeys.Add((candidate, key));
         }
         // 2 回以上選んだ書式のうち、いちばん多く選んだ書式の候補を 2 番目に上げる
@@ -193,7 +196,7 @@ internal static class Sentences
             leading = 2;
         }
         if (utility.Placement is UtilityPlacement.Prepend or UtilityPlacement.AfterFirst) leading = Math.Max(leading, at);
-        return clause with { Built = built, UtilityRankingKeys = rankingKeys, Leading = leading, NotLearned = clause.NotLearned.Union(utility.NotLearned), Utility = added };
+        return clause with { Built = built, UtilityRankingKeys = rankingKeys, Leading = leading, NotLearned = clause.NotLearned.Union(utility.NotLearned), Utility = added, Reasons = reasons };
     }
 
     /// <summary>打った半角全体の英語の文節。ローマ字として読めれば、その読みの漢字も出す (go → 後・語・碁)。</summary>
@@ -214,7 +217,7 @@ internal static class Sentences
     {
         Clause clause = new Clause.Japanese(reading, ClauseCandidates.JapaneseCandidates(env, reading, string.Concat(clauses.Select(c => c.First)), null, ConversionUse.Sentence)) { Raw = TypedText.Of(text, env).Raw };
         // 文の中の文節と同じく、Meltype が足した候補を前に選び直した語を最初の候補にする (ConvertWithEngine)
-        if (env.LearnedConversion(reading) is { } preferred) clause = ClauseCandidates.Prefer(clause, preferred);
+        if (env.LearnedConversion(reading) is { } preferred) clause = ClauseCandidates.Prefer(clause, preferred, CandidateNote.Learned);
         return ClauseCandidates.WithTypedCandidates(text, env, EngineClauses.KeepTypedSymbols(text, clause, reading));
     }
 }

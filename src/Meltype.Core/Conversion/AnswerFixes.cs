@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Meltype Contributors
 
+using System.Collections.Immutable;
+using Meltype.Dictionary;
 using Meltype.Engines;
 using Meltype.Libraries.Chars;
 
@@ -22,14 +24,15 @@ internal static class AnswerFixes
         var listed = parts.Count > 1 && context.IsListedReading(kana);
         if (listed)
         {
-            // 注記は候補全体の出典を示すので、すべての文節が Zenzai の答えのときに引き継ぐ。
-            parts = [new ConversionClause(kana, string.Concat(parts.Select(p => p.Text)), Zenzai: parts.All(p => p.Zenzai is not null) ? string.Concat(parts.Select(p => p.Zenzai)) : null)];
+            // 差し替えた文節が 2 つ以上あれば、注記には最初の文節の理由を出す
+            parts = [new ConversionClause(kana, string.Concat(parts.Select(p => p.Text)), ConversionClause.JoinedZenzai(parts)) { Replacement = parts.FirstOrDefault(p => p.Replacement is not null)?.Replacement }];
         }
         var clauses = parts.Select(p =>
         {
             var text = TextChars.NormalizeHalfWidth(p.Text, p.Reading);
             var answer = new FixedAnswer(p.Reading, text, [text], p.Zenzai is { } zenzai ? TextChars.NormalizeHalfWidth(zenzai, p.Reading) : null) { EngineCandidates = p.Candidates, UserWord = p.UserWord, EngineClause = !listed };
-            return context.Learned(p.Reading) is { } learned ? Prefer(answer, learned) : answer;
+            if (p.Replacement is { } replacement) answer = answer with { Reasons = answer.Reasons.SetItem(text, Note(replacement)) };
+            return context.Learned(p.Reading) is { } learned ? Prefer(answer, learned) with { Reasons = answer.Reasons.SetItem(learned, CandidateNote.Learned) } : answer;
         }).ToList();
         return context.TypedLetterOrDigit ? KeepTypedSymbols(clauses, kana) : clauses;
     }
@@ -41,8 +44,20 @@ internal static class AnswerFixes
     public static IReadOnlyList<FixedAnswer> KeepTypedSymbols(IReadOnlyList<FixedAnswer> answers, string reading)
     {
         if (KeptSymbols([.. answers.Select(a => a.Text)], reading) is not { } kept) return answers;
-        return [.. answers.Select((a, i) => kept[i] == a.Text ? a : Prefer(a, kept[i]) with { Zenzai = a.Zenzai == a.Text ? kept[i] : a.Zenzai })];
+        return [.. answers.Select((a, i) => kept[i] == a.Text ? a : Prefer(a, kept[i]) with
+        {
+            Zenzai = a.Zenzai == a.Text ? kept[i] : a.Zenzai,
+            Reasons = a.Reasons.TryGetValue(a.Text, out var reason) ? a.Reasons.SetItem(kept[i], reason) : a.Reasons,
+        })];
     }
+
+    private static CandidateNote Note(AnswerReplacement replacement) => replacement switch
+    {
+        AnswerReplacement.Context => CandidateNote.Context,
+        AnswerReplacement.Learned => CandidateNote.Learned,
+        AnswerReplacement.Fix => CandidateNote.Fix,
+        _ => throw new ArgumentOutOfRangeException(nameof(replacement), replacement, "答えを差し替えた理由が不正です。"),
+    };
 
     private static FixedAnswer Prefer(FixedAnswer answer, string text)
     {
@@ -81,6 +96,9 @@ internal static class AnswerFixes
 /// <summary>直した文節。Candidates の先頭が最初に見せる文字、Engine は変換エンジンの答え、Zenzai は Zenzai の答え (Zenzai の答えでなければ null)。</summary>
 internal sealed record FixedAnswer(string Reading, string Engine, IReadOnlyList<string> Candidates, string? Zenzai)
 {
+    /// <inheritdoc cref="Clause.Reasons"/>
+    public ImmutableDictionary<string, CandidateNote> Reasons { get; init; } = ImmutableDictionary<string, CandidateNote>.Empty;
+
     /// <summary>同じ読みのまま残った文節の、変換エンジンが返した候補。</summary>
     public IReadOnlyList<string>? EngineCandidates { get; init; }
 

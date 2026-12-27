@@ -11,6 +11,14 @@ public enum CandidateNote
     FullWidth,
     Translation,
     Zenzai,
+    // ここから下は、候補を Zenzai の答えより前に並べた理由
+    Learned,
+    Context,
+    Fix,
+    UserDictionary,
+    Dictionary,
+    Utility,
+    Chosen,
 }
 
 public static class CandidateNoteExtensions
@@ -23,6 +31,13 @@ public static class CandidateNoteExtensions
         CandidateNote.FullWidth => "全角",
         CandidateNote.Translation => "英訳",
         CandidateNote.Zenzai => "Zenzai",
+        CandidateNote.Learned => "学習",
+        CandidateNote.Context => "文脈",
+        CandidateNote.Fix => "補正",
+        CandidateNote.UserDictionary => "ユーザー辞書",
+        CandidateNote.Dictionary => "辞書",
+        CandidateNote.Utility => "ユーティリティ",
+        CandidateNote.Chosen => "選択済み",
         _ => throw new ArgumentOutOfRangeException(nameof(note), note, "候補の注記が不正です。"),
     };
 }

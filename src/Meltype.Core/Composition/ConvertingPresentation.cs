@@ -16,13 +16,15 @@ internal static class ConvertingPresentation
 
     /// <summary>
     /// 候補の右に小さく出す注記: Zenzai の答え、英訳 (complex)、半角 / 全角 (同じ記号・英数字の半角と全角が両方候補にあるとき。# と ＃ は見分けにくい)。
-    /// 注記が 1 つも無ければ null。
+    /// Zenzai の答えより前の候補は、前に並べた理由 (学習など) を優先する。注記が 1 つも無ければ null。
     /// </summary>
-    private static List<CandidateNote>? CandidateNotes(ChosenClause clause)
+    private static List<CandidateNote>? CandidateNotes(CompositionEnv env, ChosenClause clause)
     {
-        var notes = clause.Candidates.Select(c =>
+        var zenzai = clause.Candidates.ToList().IndexOf(clause.ZenzaiText ?? "");
+        var notes = clause.Candidates.Select((c, i) =>
         {
-            if (c == clause.ZenzaiText) return CandidateNote.Zenzai;
+            if (i == zenzai) return CandidateNote.Zenzai;
+            if (i < zenzai && ClauseCandidates.ReasonNote(env, clause.Clause, c) is var reason and not CandidateNote.None) return reason;
             if (clause.Translations.Contains(c)) return CandidateNote.Translation;
             return ClauseCandidates.WidthNote(clause.Candidates, c);
         }).ToList();
@@ -45,7 +47,7 @@ internal static class ConvertingPresentation
             ViewParts.PrependContextHint(contextHint, "←→ 文節　Space/↓ 候補　1〜9 選択　Shift+←→ 区切り　Enter 確定　Esc 戻る"),
             clauses,
             conversion.Selected,
-            CandidateNotes(selected),
+            CandidateNotes(env, selected),
             CandidateMeaning(env, selected),
             ViewParts.Suggestion(CompositionSpelling.MisspellingSuggestion(input, env)),
             Typed: ViewParts.TypedKeys(input, conversion, env),

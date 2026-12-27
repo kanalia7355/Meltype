@@ -188,7 +188,7 @@ internal static class EngineClauses
         var context = new AnswerContext(TypedLetterOrDigit(text), env.LearnedConversion, reading => env.Sources.Candidates?.Contains(reading) == true);
         return [.. AnswerFixes.Fix(parts, kana, context).Select(a => (Clause)new Clause.Japanese(a.Reading, [.. a.Candidates])
         {
-            EngineAnswer = a.Engine, Zenzai = a.Zenzai, UserWord = a.UserWord,
+            EngineAnswer = a.Engine, Zenzai = a.Zenzai, UserWord = a.UserWord, Reasons = a.Reasons,
             EngineCandidates = result is not null ? a.EngineCandidates : null,
             EngineClause = result is not null && a.EngineClause,
         })];
@@ -201,9 +201,9 @@ internal static class EngineClauses
     internal static Clause KeepTypedSymbols(CompositionTextState text, Clause clause, string reading)
     {
         if (!TypedLetterOrDigit(text)) return clause;
-        var answer = new FixedAnswer(reading, clause.Engine ?? clause.First, clause.Built, clause.ZenzaiText);
+        var answer = new FixedAnswer(reading, clause.Engine ?? clause.First, clause.Built, clause.ZenzaiText) { Reasons = clause.Reasons };
         if (AnswerFixes.KeepTypedSymbols([answer], reading) is not [var kept] || ReferenceEquals(kept, answer)) return clause;
-        return clause is Clause.Japanese japanese ? japanese with { Built = [.. kept.Candidates], Zenzai = kept.Zenzai } : clause with { Built = [.. kept.Candidates] };
+        return clause is Clause.Japanese japanese ? japanese with { Built = [.. kept.Candidates], Zenzai = kept.Zenzai, Reasons = kept.Reasons } : clause with { Built = [.. kept.Candidates], Reasons = kept.Reasons };
     }
 
     /// <summary>

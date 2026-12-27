@@ -135,6 +135,9 @@ internal abstract record Clause(string Reading, IReadOnlyList<string> Built)
     /// <summary>候補のうち、ユーティリティ変換の候補 (1 → 一・7203 → トヨタ自動車)。選び直したら、変換エンジンでなく Meltype が覚える。</summary>
     public ImmutableHashSet<string> Utility { get; init; } = [];
 
+    /// <summary>候補 → 変換エンジンの元の答えより前に並べた理由。辞書の語は候補の並びを作るときに辞書を引くので、ここに入れない (<see cref="ClauseCandidates.ReasonNote"/>)。</summary>
+    public ImmutableDictionary<string, CandidateNote> Reasons { get; init; } = ImmutableDictionary<string, CandidateNote>.Empty;
+
     /// <summary>この文節の読みを打ったときの英字 (あぴ → api)。分からなければ null。</summary>
     public string? Raw { get; init; }
 

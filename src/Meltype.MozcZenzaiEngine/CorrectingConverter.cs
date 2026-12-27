@@ -81,7 +81,7 @@ internal sealed class CorrectingConverter(IConversionEngine inner, ConversionHis
         if (parts.Count > 1 && learning() && history.Get(kana) is not null)
         {
             var joined = string.Concat(parts.Select(p => p.Text));
-            parts = [new ConversionClause(kana, joined) { Candidates = [joined] }];
+            parts = [new ConversionClause(kana, joined, ConversionClause.JoinedZenzai(parts)) { Candidates = [joined] }];
         }
         var texts = parts.Select(p => NormalizeHalfWidth(p.Text, p.Reading)).ToList();
         var result = new List<ConversionClause>(parts.Count);
@@ -91,7 +91,9 @@ internal sealed class CorrectingConverter(IConversionEngine inner, ConversionHis
             var part = parts[i];
             var text = texts[i];
             var others = string.Concat(texts.Where((_, k) => k != i));
-            var preferred = rules.Choose(part.Reading, Cue(before) + others + after, text) ?? (learning() ? history.Get(part.Reading) : null);
+            var context = rules.Choose(part.Reading, Cue(before) + others + after, text);
+            var learned = context is null && learning() ? history.Get(part.Reading) : null;
+            var preferred = context ?? learned;
             // 変換エンジンは、文節が「から」だけだと記号 (～) にしてしまう。記号だけの変換結果は、ひらがなの後ろに回す。
             // Mozc がユーザー辞書の語にした記号 (なかてん → ・) はそのまま
             preferred ??= IsSymbolOnly(text) && part.Reading.All(KanaChars.IsHiragana) && !part.UserWord ? part.Reading : null;
@@ -113,8 +115,9 @@ internal sealed class CorrectingConverter(IConversionEngine inner, ConversionHis
             }
             texts[i] = preferred;
             corrected = true;
+            var replacement = context is not null ? AnswerReplacement.Context : learned is not null ? AnswerReplacement.Learned : AnswerReplacement.Fix;
             // 候補を返さない答え (句読点で分けた Zenzai の答え) は候補を作らない。呼ぶ側が読みだけの変換を頼んで候補にする
-            result.Add(part with { Text = preferred, Candidates = part.Candidates is { } candidates ? [.. new[] { preferred, text }.Concat(candidates).Distinct()] : null });
+            result.Add(part with { Text = preferred, Replacement = replacement, Candidates = part.Candidates is { } candidates ? [.. new[] { preferred, text }.Concat(candidates).Distinct()] : null });
         }
         return shaped is null && !corrected ? null : result;
     }
@@ -140,7 +143,7 @@ internal sealed class CorrectingConverter(IConversionEngine inner, ConversionHis
             {
                 return last.Reading.Length == 1 ? init : [.. init, last with
                 {
-                    Reading = last.Reading[..^1], Text = last.Text[..^1],
+                    Reading = last.Reading[..^1], Text = last.Text[..^1], Zenzai = last.Zenzai == last.Text ? last.Text[..^1] : null,
                     Candidates = last.Candidates?.Where(c => c.EndsWith(mark) || c.EndsWith(following)).Select(c => c[..^1]).ToList(),
                 }];
             }
@@ -186,7 +189,7 @@ internal sealed class CorrectingConverter(IConversionEngine inner, ConversionHis
             rest = "";
             bool StartsWithPrefix(string text) => text.Length > prefix.Length && NormalizeHalfWidth(text[..prefix.Length], prefix).Equals(prefix, StringComparison.OrdinalIgnoreCase);
             List<string> candidates = [.. new[] { clause.Text }.Concat(clause.Candidates ?? []).Where(StartsWithPrefix).Select(c => c[prefix.Length..]).Distinct()];
-            result.Add(StartsWithPrefix(clause.Text) ? clause with { Reading = reading, Text = candidates[0], Candidates = candidates } : new ConversionClause(reading, reading));
+            result.Add(StartsWithPrefix(clause.Text) ? clause with { Reading = reading, Text = candidates[0], Zenzai = clause.Zenzai == clause.Text ? candidates[0] : null, Candidates = candidates } : new ConversionClause(reading, reading));
         }
         return result.Count > 0 ? result : null;
     }

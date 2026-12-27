@@ -13,8 +13,14 @@ public sealed record ConversionClause(string Reading, string Text, string? Zenza
 {
     /// <summary>Mozc がユーザー辞書の語 (活用した形も含む) か、変換エンジンの補正の語句 (Meltype.Core の Dictionary.EngineFixes) を含む候補にした文節。</summary>
     public bool UserWord { get; init; }
+    /// <summary>Text を元の答え (Zenzai・Mozc の答え) から差し替えた理由。差し替えていなければ null。</summary>
+    public AnswerReplacement? Replacement { get; init; }
     /// <summary>この変換で文節と一緒に受け取った候補 (変換エンジンが返さなければ null)。入力中の文節の候補に使う。</summary>
     public IReadOnlyList<string>? Candidates { get; init; }
+
+    /// <summary>文節をつないだ 1 つの文節の Zenzai の答え。Zenzai の答えでない文節があれば null。</summary>
+    public static string? JoinedZenzai(IReadOnlyList<ConversionClause> clauses) =>
+        clauses.All(c => c.Zenzai is not null) ? string.Concat(clauses.Select(c => c.Zenzai)) : null;
 
     /// <summary>
     /// 文節を、打った句読点 (読みの 、。) だけの文節とほかの文節に分ける。変換エンジンの答えは句読点で分けて返し (Mozc は自分で分けるので、分けるのは読み全体で 1 つの文節の Zenzai の答えなど)、
@@ -32,6 +38,17 @@ public sealed record ConversionClause(string Reading, string Text, string? Zenza
         static bool Marks(string run) => IsMark(run[0]);
         static bool IsMark(char c) => c is '、' or '。';
     }
+}
+
+/// <summary>変換エンジンが元の答えを差し替えた理由。</summary>
+public enum AnswerReplacement
+{
+    /// <summary>文脈の手がかり辞書。</summary>
+    Context,
+    /// <summary>ユーザーが前に選び直した変換。</summary>
+    Learned,
+    /// <summary>既知の誤変換の直し。</summary>
+    Fix,
 }
 
 /// <summary>

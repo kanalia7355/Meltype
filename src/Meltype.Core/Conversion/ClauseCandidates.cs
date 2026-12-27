@@ -104,6 +104,16 @@ internal static class ClauseCandidates
 
     internal static Clause Prefer(Clause clause, string text) => clause with { Built = [text, .. clause.Built.Where(c => c != text)] };
 
+    /// <summary>候補 text を理由 reason で最初の候補にする。</summary>
+    internal static Clause Prefer(Clause clause, string text, CandidateNote reason) => Prefer(clause, text) with { Reasons = clause.Reasons.SetItem(text, reason) };
+
+    /// <summary>候補 candidate を Zenzai の答えより前に並べた理由の注記。Mozc だけの答えなど、Meltype が前に並べたのでない候補は None。</summary>
+    internal static CandidateNote ReasonNote(ConversionEnv env, Clause clause, string candidate) =>
+        clause.Reasons.TryGetValue(candidate, out var reason) ? reason
+        : env.Sources.UserDictionary?.Lookup(clause.Reading).Contains(candidate) == true ? CandidateNote.UserDictionary
+        : env.Sources.Candidates?.LookupWords(clause.Reading).Contains(candidate) == true ? CandidateNote.Dictionary
+        : CandidateNote.None;
+
     /// <summary>
     /// 日本語の文節に候補を足す (Space で変換を始めたとき。ライブ変換の表示は最初の候補だけを使うので足さない)。
     /// 候補は <see cref="JapaneseCandidates"/> の順で、文節を作るときに選び直した候補 (文脈の手がかり・学習など) は先頭のまま。

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Meltype Contributors
 
 using Meltype.Conversion;
+using Meltype.Dictionary;
 using Meltype.Libraries.Chars;
 using Meltype.Notation;
 
@@ -119,7 +120,7 @@ internal static class ClauseResize
             EngineAnswer = converted,
             Zenzai = zenzai,
         };
-        if (env.LearnedConversion(clause.Reading) is { } learned) clause = ClauseCandidates.Prefer(clause, learned);
+        if (env.LearnedConversion(clause.Reading) is { } learned) clause = ClauseCandidates.Prefer(clause, learned, CandidateNote.Learned);
         return EngineClauses.KeepTypedSymbols(input.Text, clause, clause.Reading);
     }
 }
