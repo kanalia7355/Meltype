@@ -19,7 +19,7 @@ internal static class KeyInput
         {
             // 押下の Vk が 0 のキーは、フロントがキーを知らずに文字だけで送った (端末・Android の画面のキー)。離したことは届かない
             KeyPressed = pressed => turn.Key is { } key
-                ? (new KeyFact.Press(KeyLayer.Position(key.Vk, pressed.Key.Physical), key.Key.Shift, !key.Modifier, pressed.Key.Repeat, core.Env.NowMs, Tapped: pressed.Key.Vk == 0),
+                ? (new KeyFact.Press(KeyLayer.Position(key.Vk, pressed.Key.Physical), key.Key.Shift, !key.Modifier, pressed.Key.Repeat, pressed.Key.PressedMs ?? core.Env.NowMs, Tapped: pressed.Key.Vk == 0),
                     new SessionEvent.Key(new PressedKey(key.Vk, key.Key.Ch, key.Key.Text, key.Key.Shift, key.Key.Ctrl, key.Key.Alt, key.Key.Command, key.Key.Repeat)))
                 : throw new InvalidOperationException("押したキーが KeyNormalization を通っていない"),
             KeyReleased = released => (new KeyFact.Release(KeyLayer.Position(ToggleShortcut.NormalizeKey(released.Key.Vk), released.Key.Physical)),
