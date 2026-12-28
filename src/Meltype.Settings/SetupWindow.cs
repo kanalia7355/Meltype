@@ -54,7 +54,7 @@ internal sealed class SetupWindow : Window
         _options = options;
         _info = info;
         _imeInUse = info is { HasIme: true } && MeltypeIme.IsInUse();
-        Title = options.Uninstall ? "Meltype のアンインストール" : "Meltype のインストール";
+        Title = options.Uninstall ? "Meltype のアンインストール" : _installed is null ? "Meltype のインストール" : "Meltype の更新";
         Width = 600;
         Height = 760;
         CanResize = false;

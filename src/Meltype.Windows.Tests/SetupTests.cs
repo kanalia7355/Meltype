@@ -125,6 +125,8 @@ public static class SetupTests
 
     [Theory]
     // 自動更新 (WindowsUpdate.Apply) が渡すもの
+    [InlineData("/SILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"C:\\t\\setup.log\"", SetupMode.Progress, false, "C:\\t\\setup.log", null, null)]
+    // 画面を出さないインストール (winget --silent など)
     [InlineData("/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG=\"C:\\t\\setup.log\"", SetupMode.Silent, false, "C:\\t\\setup.log", null, null)]
     // Install-Meltype.ps1 -NoIme
     [InlineData("/SILENT /MERGETASKS=\"!meltypeime\"", SetupMode.Progress, false, null, false, null)]

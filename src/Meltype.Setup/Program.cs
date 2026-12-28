@@ -9,8 +9,8 @@ namespace Meltype.Setup;
 /// <summary>
 /// setup.exe (中身付き) と uninstall.exe (中身なし) のエンジン。
 ///   setup.exe                    ウィザード: 中身から設定アプリを一時フォルダーに出し、--setup で画面を出してもらう
-///   setup.exe /SILENT            進み具合の窓だけ (これも設定アプリが出す)
-///   setup.exe /VERYSILENT        画面を出さずにここで入れる (自動更新・winget)
+///   setup.exe /SILENT            進み具合の窓だけ (これも設定アプリが出す。自動更新・Install-Meltype.ps1・winget の既定)
+///   setup.exe /VERYSILENT        画面を出さずにここで入れる (winget の --silent)
 ///   uninstall.exe /UNINSTALL     アンインストール (画面は設定アプリが出す。/VERYSILENT なら画面を出さずに外す。データは残す)
 ///   MeltypeSetup.exe pack &lt;setup.exe&gt; &lt;フォルダーかファイル&gt;...   setup.exe を作る (Build-Package.ps1)
 /// 終了コードは 0: 終えた・1: 失敗した・2: 取りやめた。
@@ -81,6 +81,7 @@ internal static partial class Program
             {
                 if (payload is null)
                 {
+                    if (options.Mode == SetupMode.Progress) return InstallSilently(self, options);
                     Show("インストーラーの中身がありません。ダウンロードし直してください。\nアンインストールは、Windows の「設定」→「アプリ」からできます。", MessageBoxIconError);
                     return 1;
                 }
@@ -90,6 +91,8 @@ internal static partial class Program
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
+            // /SILENT (自動更新など) で画面を出せないときは、画面なしで続けて Meltype の起動まで終える
+            if (options.Mode == SetupMode.Progress) return InstallSilently(self, options);
             if (options.Mode == SetupMode.Wizard) Show($"インストーラーを始められませんでした: {ex.Message}", MessageBoxIconError);
             return 1;
         }

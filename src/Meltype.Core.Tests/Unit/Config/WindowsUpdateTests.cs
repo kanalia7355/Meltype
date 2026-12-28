@@ -132,4 +132,13 @@ public static class WindowsUpdateTests
         Assert.False(update.ApplyStagedAtStartup(enabled: false, allowPrerelease: false, out _));
         Assert.Equal(("1.9.0", setup), update.Staged(allowPrerelease: false));
     }
+
+    [Fact]
+    public static void SetupArguments_ShowsProgressWindowWithoutWizard()
+    {
+        // 更新時は進み具合の窓 (/SILENT) を出して入れ替え、終わったら自動で新しい版を起動する
+        Assert.Equal(
+            ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=C:\\t\\install.log"],
+            WindowsUpdate.SetupArguments("C:\\t\\install.log"));
+    }
 }
