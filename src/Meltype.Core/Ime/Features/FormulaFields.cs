@@ -12,14 +12,14 @@ namespace Meltype.Ime.Features;
 /// 出たら、入る前に日本語だったときだけ日本語に戻す。Word の数式は本文の中にあり、本文と数式を行き来するたびに切り替えずに済むように。
 /// 仕様は docs/dev/TEXT_ENTRY.md。変更したら同じ PR で更新する。
 /// </summary>
-internal sealed class FormulaFields : SessionMiddleware<FormulaFields.State, SessionCore>
+internal sealed class FormulaFields : SessionMiddleware<FormulaFields.State, RawTurn>
 {
     /// <summary>前の出来事の入力欄が数式だったか・数式に入る前に日本語だったか。</summary>
     internal sealed record State(bool Formula, bool JapaneseBefore);
 
     public override State Initial { get; } = new(Formula: false, JapaneseBefore: false);
 
-    public override (State, TurnOutput) Handle(State state, Turn<SessionCore> turn, Next<SessionCore> next)
+    public override (State, TurnOutput) Handle(State state, RawTurn turn, Next<RawTurn> next)
     {
         var composition = turn.Core.State.Composition;
         var formula = ImeFields.IsFormula(turn.Core.State.Field);
