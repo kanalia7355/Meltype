@@ -823,8 +823,8 @@ internal sealed class ReadingLattice(WordJudge words, LinkWeights weights)
             var unit = units[k].Kana;
             reading += unit;
             var endsWithLoanwordSound = LoanwordSounds.Any(sound => reading.EndsWith(sound, StringComparison.Ordinal));
-            // 外来語の表記に無い小書きの母音 (nebula の ぶぁ・swap の すぁ・log の ぉ・hyinfo の ひぃ) は、英単語の綴りをローマ字で読んだもの。
-            // 後ろに外来語の音 (ふぉ など) が続いても、途中に不正な小書きの母音を含む並びはカタカナ語にしない (#3535)
+            // 外来語の表記に無い小書きの母音 (nebula の ぶぁ・swap の すぁ・log の ぉ・myinfo の みぃ) は、英単語の綴りをローマ字で読んだもの。
+            // 後ろに外来語の音 (ふぉ など) が続いても、途中にその小書きの母音を含む並びは語にしない (myinfo が みぃんふぉ にならない)
             if (unit.AsSpan().IndexOfAny(SmallVowels) >= 0 && !endsWithLoanwordSound) break;
             hasLoanwordSound |= endsWithLoanwordSound;
             if (!hasLoanwordSound && englishAfterJapanese.Any(word => start < word.End && word.Start < prepared.RawOffsets[k + 1])) continue;
