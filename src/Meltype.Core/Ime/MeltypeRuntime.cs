@@ -81,7 +81,6 @@ public sealed class MeltypeRuntime : IDisposable
             Lexicon = JapaneseLexicon.Load(Detector.Romaji),
             TranslationHistory = Learning.Translations,
             UtilityFormats = Learning.UtilityFormats,
-            GitHubTitles = () => GitHubTitles,
         };
         Connect(Detector, _shared);
         // dictionaries/ に置いた macOS の「ユーザ辞書」の .plist も読む (#40)
@@ -272,7 +271,7 @@ public sealed class MeltypeRuntime : IDisposable
         return new SessionParts(Detector, new ConversionService(converter), services)
         {
             ReadingOf = readingOf,
-            NowPlaying = () => _nowPlaying?.Read(),
+            Utility = new() { NowPlaying = () => _nowPlaying?.Read(), GitHubTitles = () => GitHubTitles },
             Time = _time,
         };
     }
