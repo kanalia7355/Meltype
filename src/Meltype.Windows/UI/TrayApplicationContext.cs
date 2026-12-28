@@ -259,7 +259,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void ApplyUpdate()
     {
-        // インストーラーのウィザード画面を開く (更新を押すと、インストーラーが Meltype を終了させて入れ替え、新しい版を起動する)。
+        // インストーラーの進み具合の窓 (/SILENT) を出し、Meltype を終了させて入れ替え、新しい版を起動する。
         if (!WindowsUpdate.Installed.Apply(Prerelease, interactive: true)) MessageBox.Show("更新を始められませんでした。ログを確認してください。", "Meltype", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 

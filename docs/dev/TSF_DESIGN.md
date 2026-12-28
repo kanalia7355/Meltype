@@ -268,7 +268,7 @@ DLL の中で、Direct2D + DirectWrite で描く (絵文字もカラーで出る
 ## インストール
 
 - IME の登録は HKLM に要る (HKCU だけでは ActivateProfile が失敗した) ので、登録するときだけ UAC で管理者権限を求める。本体 (`%LOCALAPPDATA%\Programs\Meltype`) の入れ替えには要らない
-- 本体を入れるのは setup.exe (`src/Meltype.Setup`。入れる処理は `src/Meltype.Setup.Core` の `Installer`) だけ。新規インストール・アプリ内の更新 (`WindowsUpdate.Apply` が設定アプリ・通知からはウィザード画面、起動時の自動更新は `/SILENT` で実行)・winget・`Install-Meltype.ps1` が同じ経路を通る。
+- 本体を入れるのは setup.exe (`src/Meltype.Setup`。入れる処理は `src/Meltype.Setup.Core` の `Installer`) だけ。新規インストール・アプリ内の更新 (`WindowsUpdate.Apply` が設定アプリ・通知からは `/SILENT`、起動時の自動更新は `/VERYSILENT` で実行)・winget・`Install-Meltype.ps1` が同じ経路を通る。
   1.6.0 以前の Meltype の自動更新は、リリースの `Meltype-<版>-windows.zip` の `install.ps1` を実行するので、その zip にはインストーラーと、それを同じ引数で実行するだけの `install.ps1` を入れる
 - setup.exe は、展開した新しい版で、本体を入れ替える前に Meltype IME を登録する。このユーザーが使っている (PC に登録されていて、このユーザーの言語の一覧にある) なら必ず登録し直し、
   UAC を断られたり失敗したりしたら、本体も入れ替えずにインストールを止め、前の版の Meltype.exe を起動し直す (本体だけ新しくすると、別ビルドの impl と通信できない)。

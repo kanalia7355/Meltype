@@ -9,7 +9,7 @@ param([string]$UpdateLog)
 $ErrorActionPreference = 'Stop'
 $setup = Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'Meltype-*-setup.exe' -File | Select-Object -First 1
 if (-not $setup) { throw "インストーラーがありません: $PSScriptRoot" }
-$arguments = @('/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
+$arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
 if ($UpdateLog) { $arguments += "/LOG=`"$UpdateLog`"" }
 # インストーラーが起動した Meltype は残り続ける。Start-Process -Wait は子孫のプロセスも待つので使わない
 $process = Start-Process -FilePath $setup.FullName -ArgumentList $arguments -PassThru

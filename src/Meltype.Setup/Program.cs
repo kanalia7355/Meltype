@@ -9,8 +9,8 @@ namespace Meltype.Setup;
 /// <summary>
 /// setup.exe (中身付き) と uninstall.exe (中身なし) のエンジン。
 ///   setup.exe                    ウィザード: 中身から設定アプリを一時フォルダーに出し、--setup で画面を出してもらう
-///   setup.exe /SILENT            進み具合の窓だけ (これも設定アプリが出す。自動更新・Install-Meltype.ps1・winget の既定)
-///   setup.exe /VERYSILENT        画面を出さずにここで入れる (winget の --silent)
+///   setup.exe /SILENT            進み具合の窓だけ (これも設定アプリが出す。手動更新・Install-Meltype.ps1・winget の既定)
+///   setup.exe /VERYSILENT        画面を出さずにここで入れる (起動時の自動更新・winget の --silent)
 ///   uninstall.exe /UNINSTALL     アンインストール (画面は設定アプリが出す。/VERYSILENT なら画面を出さずに外す。データは残す)
 ///   MeltypeSetup.exe pack &lt;setup.exe&gt; &lt;フォルダーかファイル&gt;...   setup.exe を作る (Build-Package.ps1)
 ///   setup.exe --register-ime &lt;tip フォルダー&gt;   管理者権限で Meltype IME を登録する (UAC 昇格の子プロセス)

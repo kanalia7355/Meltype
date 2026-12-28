@@ -9,10 +9,10 @@ public enum SetupMode
     /// <summary>ウィザードを出す (ダウンロードした setup.exe を開いたとき)。</summary>
     Wizard,
 
-    /// <summary>進み具合の窓だけを出し、聞かずに入れる (/SILENT: 自動更新・Install-Meltype.ps1・winget の既定)。</summary>
+    /// <summary>進み具合の窓だけを出し、聞かずに入れる (/SILENT: 手動更新・Install-Meltype.ps1・winget の既定)。</summary>
     Progress,
 
-    /// <summary>何も出さない (/VERYSILENT: winget の --silent)。</summary>
+    /// <summary>何も出さない (/VERYSILENT: 起動時の自動更新・winget の --silent)。</summary>
     Silent,
 }
 
