@@ -22,7 +22,6 @@ const wordDictionaries = new Set([
   "emoji-cldr.generated.txt",
 ]);
 const hiragana = /^[ぁ-ゖー゛゜ゔ]+$/;
-const kana = /^[ぁ-ゖァ-ヺー・ゔヴ]+$/;
 // Core (WordList.ParseWords・ProperNouns.AddText) の語の区切り。全角空白は区切りでない (含むトークンは語にならず捨てられる)
 const coreTokens = (line: string): string[] =>
   line.split(/[ \t\r,]+/).filter(Boolean);
