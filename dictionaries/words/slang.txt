@@ -15,6 +15,8 @@
 ショタコン	CLASS NOUN	READING しょたこん
 # ど|ぱがき などに区切られやすい
 ドパガキ	CLASS NOUN	READING どぱがき
+# Mozc では Mozc-UT の辞書にだけある。Mozc-UT を使わずにこの辞書を読む IME (mushin) では メス|が|来 に区切られる
+メスガキ	CLASS NOUN	READING めすがき RARE
 # フォロバ区 になっていた (issue #1268)
 フォロ爆	CLASS NOUN	READING ふぉろばく
 # 辞書追加リクエストのメモの語 (ふろむのう が フロムノウ、ぎむはい が 義務はい になっていた)
