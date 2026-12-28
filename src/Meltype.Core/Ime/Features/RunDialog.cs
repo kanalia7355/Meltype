@@ -10,14 +10,14 @@ namespace Meltype.Ime.Features;
 /// 入る前のモードを戻すのは、Meltype キーボードがすべての入力欄を 1 つの入力の本体で扱うため (戻さないと、元の入力欄でも英数のまま)。
 /// 仕様と OS ごとの事実は docs/dev/TEXT_ENTRY.md。変更したら同じ PR で更新する。
 /// </summary>
-internal sealed class RunDialog : SessionMiddleware<RunDialog.State, SessionCore>
+internal sealed class RunDialog : SessionMiddleware<RunDialog.State, RawTurn>
 {
     /// <summary>実行ダイアログに入る前のモード (英数なら true)。実行ダイアログの外なら null。</summary>
     internal sealed record State(bool? DirectBefore);
 
     public override State Initial { get; } = new(DirectBefore: null);
 
-    public override (State, TurnOutput) Handle(State state, Turn<SessionCore> turn, Next<SessionCore> next)
+    public override (State, TurnOutput) Handle(State state, RawTurn turn, Next<RawTurn> next)
     {
         var core = turn.Core;
         var inDialog = turn.Active && ImeFields.IsRunDialog(core.State.Field);

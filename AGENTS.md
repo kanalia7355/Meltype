@@ -133,6 +133,8 @@ dotnet test --solution Meltype.sln
 # 調査・計測の CLI（src/Meltype.Core.DevTools。Windows 専用のものは src/Meltype.Windows.DevTools）
 dotnet run --project src/Meltype.Core.DevTools -- --eval # 品質テスト（正解率と外れた例）
 dotnet run --project src/Meltype.Core.DevTools -- --repro kyouhagoogle enter # 打ったときの表示と確定結果
+dotnet run --project src/Meltype.Core.DevTools -- --repro # 打ったキーを 1 行ずつ読んで続けて試す
+(echo kyouhagoogle; echo exit node) | dotnet run --project src/Meltype.Core.DevTools -- --repro # 標準入力から何語もまとめて試す
 dotnet run --project src/Meltype.Core.DevTools -- --repro 26niti space --learn "niti → （日）" # 先に学習させてから打つ
 dotnet run --project src/Meltype.Core.DevTools -- --segments kyouhagoogle # 単位と英日区間分け
 dotnet run --project src/Meltype.Core.DevTools -- --version
@@ -146,14 +148,14 @@ node tools/check-dictionaries.ts
 dotnet test --project src/Meltype.Core.Tests --filter-class '*WordDictionaryTests'
 ```
 
-`--repro`・`--perf` など打って変換するコマンドは `mozc_server` を使う。`node tools/fetch-mozc.ts` で取得するか、環境変数 `MELTYPE_MOZC` で指定する。`mozc.patch`・`MOZC_COMMIT` を変えたときと、`dictionaries/words/` の変更を手元の Mozc の変換で確かめるとき (`dictionaries/words/` の変更は公開版の `mozc_server` (`mozc.data`) には入っていない) は、`native/mozc/build-mozc.sh` でビルドしたものを指定する。判定だけで打つならコマンドの前に `--judge-only` を付ける。`--repro` は、`MELTYPE_ZENZAI_SERVER` (llama-server) と `MELTYPE_ZENZAI_MODEL` (zenz の .gguf) も指定すると、Zenzai も使って打った結果を `zenzai` に出力する。どちらもリリースに同梱の `zenzai/` にある。
+`--repro`・`--perf` など打って変換するコマンドは `mozc_server` を使う。`node tools/fetch-mozc.ts` で取得するか、環境変数 `MELTYPE_MOZC` で指定する。`mozc.patch`・`MOZC_COMMIT` を変えたときと、`dictionaries/words/`・`dictionaries/special/cheap-zenzai-clone.txt`・`zenzai-guesses-wrong.txt` の変更を手元の Mozc の変換で確かめるとき (この変更は公開版の `mozc_server` (`mozc.data`) には入っていない) は、`native/mozc/build-mozc.sh` でビルドしたものを指定する。判定だけで打つならコマンドの前に `--judge-only` を付ける。`--repro` は、`MELTYPE_ZENZAI_SERVER` (llama-server) と `MELTYPE_ZENZAI_MODEL` (zenz の .gguf) も指定すると、Zenzai も使って打った結果を `zenzai` に出力する。どちらもリリースに同梱の `zenzai/` にある。
 
 その他のフラグ（`--perf`・`--accuracy`・`--henkan` など）は `src/Meltype.Core.DevTools/Program.cs` のコメントを参照する。
 
 変更の前と後の比較:
 
 - 性能: main とブランチで `--perf` を交互に 2 回ずつ動かし、`--perf-compare` の表を PR に貼る ([src/Meltype.Core.DevTools/PERFORMANCE.md](src/Meltype.Core.DevTools/PERFORMANCE.md))
-- 精度: チェック「精度の比較」が、品質テスト・よく使う語の判定を `--accuracy` で main と比べる。手元での比べ方は [docs/dev/DEVELOPMENT.md](docs/dev/DEVELOPMENT.md#精度の比較)
+- 精度: チェック `core` のステップ「精度の比較」が、品質テスト・よく使う語の判定を `--accuracy` で main と比べる。手元での比べ方は [docs/dev/DEVELOPMENT.md](docs/dev/DEVELOPMENT.md#精度の比較)
 
 ## 作業前の準備
 
@@ -182,7 +184,7 @@ dotnet build Meltype.sln -c Release -p:AnalysisLevel=latest-recommended -p:Treat
 # ソースファイルの先頭のライセンス・著作権の表記
 node tools/check-license-headers.ts
 
-# Meltype IME の impl (native/tip/impl・Rust) を変更したとき。Linux でも Windows のターゲットを検査できる (CI は lint.yml の rust)
+# Meltype IME の impl (native/tip/impl・Rust) を変更したとき。Linux でも Windows のターゲットを検査できる (CI は core.yml の core のジョブ)
 # Rust の版 (rust-toolchain.toml) とビルドの設定 (.cargo/config.toml) は作業ディレクトリから探すので、そのフォルダーで実行する
 cd native/tip/impl && cargo fmt && cargo clippy --all-targets --target x86_64-pc-windows-msvc -- -D warnings && cargo test
 ```
@@ -201,13 +203,17 @@ CI は、前提 (署名の鍵などのシークレット) が無くて手順を�
 
 `mac` のワークフローは、macOS のランナーが足りずに Timeout で失敗することがよくある。
 
-PR では、CI が `src/Meltype.Core.Tests`・`src/Meltype.Windows.Tests` のテスト、チェック「報告の再現」、チェック「精度の比較」を実行する。「精度の比較」は Core 等を変更した PR とマージキューで、精度の例 (`--accuracy`) を統合結果のベースと比較し、期待のある例が新しく外れたら失敗にする。変更調査や必要な辞書検査の失敗も必須チェックを失敗にする。結果が変わった例は Summary に出力し、全件は Artifacts の `accuracy` の `changes.tsv` にある。
+CI のジョブはランナーごとにまとめる (GitHub Free プランの同時実行の上限は 20 ジョブで、Pull Request 1 本が枠を占めると他の PR が待たされるため)。
+検査を足すときは新しいジョブを作らず、Linux で動くものは core.yml の `core`、Windows で動くものは windows.yml の `test` にステップとして足す。
+
+PR では、CI が `src/Meltype.Core.Tests`・`src/Meltype.Windows.Tests` のテストと、チェック `core` のステップ「精度の比較」を実行する。「精度の比較」は Core 等を変更した PR とマージキューで、精度の例 (`--accuracy`) を統合結果のベースと比較し、期待のある例が新しく外れたら失敗にする。変更調査や必要な辞書検査の失敗も必須チェックを失敗にする。結果が変わった例は Summary に出力し、全件は Artifacts の `accuracy` の `changes.tsv` にある。
 
 Windows の必須チェック `test` はダミー配布物でのインストール・更新・アンインストールと登録用スクリプトも、PR・マージキューで確かめる。
 
 次のジョブは PR では実行されない。PR の変更がこれらに影響するなら、PR のブランチで `gh workflow run <ワークフロー> --ref <ブランチ>` を手動で実行して検証する。
 
 - `windows` の `mozc`・`package`
+- `linux`・`tui` の `app` の arm64 のビルド (PR は x64 だけ)
 - `linux` の `app` の `.deb` の作成・`rpm` (`rpm-el9` を含む)・`pacman`・`flatpak`
 - `mac` の署名・公証
 - `android-preview` (Android のビルド。手動実行だけ)
@@ -221,26 +227,11 @@ Windows の必須チェック `test` はダミー配布物でのインストー�
 
 報告された例は `src/Meltype.Core.Tests/Typing/ConversionCases/` に、この PR で直した挙動の名前の新しい TSV を作り、`打ったもの<Tab>期待する結果` の形で書く (既存の TSV に足すと、ほかの PR とコンフリクトする。[src/Meltype.Core.Tests/AGENTS.md](src/Meltype.Core.Tests/AGENTS.md#tsv-の例の足し方))。
 
-競合の無い語を辞書に足すだけの PR では、テストを足さず、PR の本文の「期待する打鍵と変換」に例を書く (チェック「報告の再現」が確かめる)。
+競合の無い語を辞書に足すだけの PR でも、`ConversionCases/` に TSV を足す。期待する結果は Mozc で変換した結果を書く (`--judge-only --repro` が出す、かなのままの結果は書かない)。
 
 PR の実装で満たせない変換の期待は `*.skip.tsv` に置く。ほかのテストでは、満たせない期待をテストにしない。残すならコメントに書く。
 
 テストを通すために実装を曲げない。既存のテストのケースが仕様として説明できないなら、実装を合わせずにテストを修正し、PR にそう書く。ただし、利用者から見える動き・過去に直した不具合のテストは、消したり期待を変えたりする前に、Issue で「機能を無くすとき」の合意を取る。
-
-## PR の「期待する打鍵と変換」
-
-`打ったもの → 期待する結果` の行を、チェック「報告の再現」が PR のコードと Mozc で検証する。`Fixes` で閉じる Issue の報告例と、変更した条件に該当する語を書く。main で既に通る例 (リグレッションの検出用) も含める。期待する結果は Mozc で変換した結果を書く (`--judge-only --repro` が出す、かなのままの結果は書かない)。
-
-```
-- midi → midi
-- midika → 身近
-- kyouhagoogle → 今日はgoogle
-- きょうは → 今日は
-```
-
-英字の入力は打つキーとして扱い、Enter で確定した結果か Space で変換した結果が期待と完全一致すれば通る。かなの入力は読みとして扱い、変換の候補に期待が含まれれば通る。
-
-`→`・`->` を含む行はすべて例として読まれる。補足を同じ行に書くと期待に混入するので、別の行に書く。
 
 ## 設定
 
