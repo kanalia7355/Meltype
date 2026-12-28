@@ -210,11 +210,6 @@ const dictionaries: Record<string, Config> = {
         : `出し始める読み「${start}」が、読み「${reading}」の打ちかけでない`,
     ]),
   },
-  "did-you-mean.txt": {
-    format: tabbed(2, 2, (fields) =>
-      fields.map((f) => (kana.test(f) ? null : `「${f}」がかなでない`)),
-    ),
-  },
   "translations.generated.txt": {
     format: tabbed(3, 3, ([, kind]) => [
       ["n", "na", "i", "v", "adv"].includes(kind)
