@@ -43,14 +43,25 @@ internal static class UserDictionaryMigration
     }
 
     /// <summary>
-    /// 「もしかして」の書き間違い (misspellings.txt。1 行に「誤り[Tab]正しい形」のかな) を、読みが誤り・単語が正しい形の語に移す。
+    /// 「もしかして」の書き間違い (misspellings.txt。1 行に「誤り[Tab]正しい形」) を、読みが誤り・単語が正しい形の語に移す。
+    /// 正しい形は読みなので、ひらがなだけの行 (たいく → たいいく) は移さない。単語にすると、漢字で書く語 (体育) がひらがなで最初の候補になる。
     /// もっと前の版の「正しい形」だけの行は、誤りの読みが無いので移さない。
     /// </summary>
-    public static void MoveMisspellings(string path, UserDictionary dictionary) =>
-        Move(path, "書き間違い", dictionary, text => [.. DictionarySource.LinesWithoutComments(text)
-            .Select(line => line.Split('\t', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            .Where(parts => parts.Length >= 2)
-            .Select(parts => new UserWord(KanaChars.ToHiragana(parts[0]), parts[1]))]);
+    public static void MoveMisspellings(string path, UserDictionary dictionary)
+    {
+        var hiragana = 0;
+        var moved = Move(path, "書き間違い", dictionary, text =>
+        {
+            var words = DictionarySource.LinesWithoutComments(text)
+                .Select(line => line.Split('\t', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .Where(parts => parts.Length >= 2)
+                .Select(parts => new UserWord(KanaChars.ToHiragana(parts[0]), parts[1])).ToList();
+            hiragana = words.RemoveAll(w => w.Word.All(KanaChars.IsHiraganaOrLongMark));
+            return words;
+        });
+        if (moved && hiragana > 0)
+            Diagnostics.Log.Warn($"正しい形がひらがなだけの書き間違い {hiragana} 件は、漢字の表記が分からないので、ユーザー辞書に移していません ({Path.GetFileName(path)}.migrated に残しています)。");
+    }
 
     /// <summary>移したら true。what は、ログに出す中身の名前。</summary>
     private static bool Move(string path, string what, UserDictionary dictionary, Func<string, List<UserWord>> parse)

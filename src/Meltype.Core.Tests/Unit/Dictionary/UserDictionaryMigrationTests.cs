@@ -79,8 +79,8 @@ public static class UserDictionaryMigrationTests
         var misspellings = directory.File("dictionaries/misspellings.txt");
         File.WriteAllText(misspellings, "# 自分の書き間違い\r\nスパゲッテー\tスパゲッティ # メモ\r\nふいんき\tふんいき\r\nブレスレット\r\n");
         using (var runtime = new MeltypeRuntime(directory.Path))
-            Assert.Equal("すぱげってー:スパゲッティ ふいんき:ふんいき", string.Join(" ", runtime.UserDictionary.Words.Select(w => $"{w.Reading}:{w.Word}")),
-                "読みはひらがなにする。「正しい形」だけの行は移さない");
+            Assert.Equal("すぱげってー:スパゲッティ", string.Join(" ", runtime.UserDictionary.Words.Select(w => $"{w.Reading}:{w.Word}")),
+                "読みはひらがなにする。正しい形がひらがなだけの行 (雰囲気 が ふんいき になる) と、「正しい形」だけの行は移さない");
         Assert.True(!File.Exists(misspellings) && File.Exists(misspellings + ".migrated"), "移したら名前を変える");
     }
 }
