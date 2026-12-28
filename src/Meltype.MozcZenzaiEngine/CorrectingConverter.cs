@@ -91,7 +91,8 @@ internal sealed class CorrectingConverter(IConversionEngine inner, ConversionHis
             var part = parts[i];
             var text = texts[i];
             var others = string.Concat(texts.Where((_, k) => k != i));
-            var preferred = rules.Choose(part.Reading, Cue(before) + others + after, text) ?? (learning() ? history.Get(part.Reading) : null);
+            var preferred = rules.Choose(part.Reading, Cue(before) + others + after, text)
+                ?? (learning() && !ConversionHistory.IsPartOfWord(part.Reading, kana) ? history.Get(part.Reading) : null);
             // 変換エンジンは、文節が「から」だけだと記号 (～) にしてしまう。記号だけの変換結果は、ひらがなの後ろに回す。
             // Mozc がユーザー辞書の語にした記号 (なかてん → ・) はそのまま
             preferred ??= IsSymbolOnly(text) && part.Reading.All(KanaChars.IsHiragana) && !part.UserWord ? part.Reading : null;
