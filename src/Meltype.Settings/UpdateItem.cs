@@ -73,10 +73,10 @@ internal static class UpdateItem
                         Pages.Show(message, $"Meltype {current} は最新です。");
                         break;
                     }
-                    Pages.Show(message, $"Meltype {staged.Version} を準備しました。更新すると、Meltype とこの画面を閉じてから入れ替え、Meltype を起動し直します。");
+                    Pages.Show(message, $"Meltype {staged.Version} を準備しました。インストーラーを開いて更新します。");
                     result.Children.Add(Pages.Row(SettingEditors.Button($"Meltype {staged.Version} に更新", () =>
                     {
-                        if (!update.Apply(prerelease)) Pages.Show(message, "更新を始められませんでした。ログを確認してください。", error: true);
+                        if (!update.Apply(prerelease, interactive: true)) Pages.Show(message, "更新を始められませんでした。ログを確認してください。", error: true);
                     })));
                     break;
                 default: throw new InvalidOperationException();

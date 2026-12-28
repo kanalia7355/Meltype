@@ -13,6 +13,8 @@ namespace Meltype.Setup;
 ///   setup.exe /VERYSILENT        画面を出さずにここで入れる (winget の --silent)
 ///   uninstall.exe /UNINSTALL     アンインストール (画面は設定アプリが出す。/VERYSILENT なら画面を出さずに外す。データは残す)
 ///   MeltypeSetup.exe pack &lt;setup.exe&gt; &lt;フォルダーかファイル&gt;...   setup.exe を作る (Build-Package.ps1)
+///   setup.exe --register-ime &lt;tip フォルダー&gt;   管理者権限で Meltype IME を登録する (UAC 昇格の子プロセス)
+///   uninstall.exe --unregister-ime             管理者権限で Meltype IME の登録を外す (UAC 昇格の子プロセス)
 /// 終了コードは 0: 終えた・1: 失敗した・2: 取りやめた。
 /// </summary>
 internal static partial class Program
@@ -37,6 +39,8 @@ internal static partial class Program
                 return 1;
             }
         }
+        if (args is ["--register-ime", var source]) return RunElevatedAction(() => MeltypeIme.RegisterMachine(source));
+        if (args is ["--unregister-ime"]) return RunElevatedAction(MeltypeIme.UnregisterMachine);
 
         SetupOptions options;
         try
@@ -51,6 +55,20 @@ internal static partial class Program
         return options.Uninstall ? Uninstall(self, args, options) : options.Mode == SetupMode.Silent ? InstallSilently(self, options) : InstallWithWindow(self, args, options);
     }
 
+    private static int RunElevatedAction(Action action)
+    {
+        // 昇格先では元のユーザーが書き換えられる TEMP には書かず、終了コードだけを返す
+        try
+        {
+            action();
+            return 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return 1;
+        }
+    }
+
     private static int InstallSilently(string self, SetupOptions options)
     {
         var log = new SetupLog(options.Log);
@@ -58,7 +76,7 @@ internal static partial class Program
         {
             var fresh = Installer.InstalledVersion() is null;
             // 選ばなければ、新規インストールでは登録する (ウィザードの既定と同じ)。更新では、使っていなければ登録しない (UAC を断った人に毎回聞かない)
-            Installer.Install(self, new InstallChoice(options.Ime ?? fresh, options.Startup ?? true), silent: true, log, new SetupReport(log, Installer.Steps));
+            Installer.Install(self, new InstallChoice(options.Ime ?? fresh, options.Startup ?? true), log, new SetupReport(log, Installer.Steps));
             Installer.StartMeltype(log);
             return 0;
         }
@@ -120,9 +138,10 @@ internal static partial class Program
         {
             inApp = false;
         }
+        var engine = inApp ? moved : self;
         try
         {
-            return PutBack(options.Mode == SetupMode.Silent ? UninstallSilently(options) : UninstallWithWindow());
+            return PutBack(options.Mode == SetupMode.Silent ? UninstallSilently(engine, options) : UninstallWithWindow());
         }
         finally
         {
@@ -139,11 +158,11 @@ internal static partial class Program
             {
                 // 設定アプリが消えているなど、画面を出せなければ、聞いてから画面なしで外す
                 if (Show($"Meltype をアンインストールしますか?\n(画面を出せませんでした: {ex.Message})", MessageBoxIconQuestion | MessageBoxYesNo) != IdYes) return 2;
-                var code = UninstallSilently(options);
+                var code = UninstallSilently(engine, options);
                 Show(code == 0 ? "Meltype をアンインストールしました。" : $"アンインストールできませんでした。記録: {options.Log}", code == 0 ? MessageBoxIconInformation : MessageBoxIconError);
                 return code;
             }
-            return RunWindow(temp.FullName, moved, args);
+            return RunWindow(temp.FullName, engine, args);
         }
 
         // 取りやめた・途中で失敗したら、自分をインストール先に戻す (戻さないと一時フォルダーと一緒に消え、アプリの一覧から外せなくなる)
@@ -154,12 +173,12 @@ internal static partial class Program
         }
     }
 
-    private static int UninstallSilently(SetupOptions options)
+    private static int UninstallSilently(string engine, SetupOptions options)
     {
         var log = new SetupLog(options.Log);
         try
         {
-            Uninstaller.Uninstall(silent: true, deleteData: false, log, new SetupReport(log, Uninstaller.Steps));
+            Uninstaller.Uninstall(engine, deleteData: false, log, new SetupReport(log, Uninstaller.Steps));
             return 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

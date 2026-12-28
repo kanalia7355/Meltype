@@ -24,7 +24,8 @@ public abstract record UpdateResult
 
 /// <summary>
 /// Windows のインストール版の更新。新しい版のインストーラー (setup.exe) を directory にダウンロードしておき、
-/// 次に Meltype を起動したとき (Windows へのサインイン時) か、設定アプリ・更新の通知から、インストーラーを /SILENT (進み具合の窓だけ) で実行する。
+/// 次に Meltype を起動したとき (Windows へのサインイン時) は /SILENT (進み具合の窓だけ) で、
+/// 設定アプリ・更新の通知からユーザーが選んだときはウィザード画面 (引数なし) でインストーラーを実行する。
 /// ファイルの場所と ready.txt の形式 (版 TAB インストーラーの場所) は前の版と同じにして、前の版がダウンロードしておいたインストーラーもそのまま使う。
 /// </summary>
 public sealed class WindowsUpdate(string directory, string currentVersion)
@@ -170,22 +171,28 @@ public sealed class WindowsUpdate(string directory, string currentVersion)
         return enabled && Apply(allowPrerelease);
     }
 
-    /// <summary>更新時にインストーラーへ渡す引数。進み具合の窓だけ (/SILENT) を出して入れ替え、終わったら自動で新しい版を起動する。</summary>
-    internal static string[] SetupArguments(string logPath) => ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", $"/LOG={logPath}"];
+    /// <summary>
+    /// 更新時にインストーラーへ渡す引数。
+    /// interactive ならウィザード画面 (確認・進捗・結果) を出し、そうでなければ進み具合の窓だけ (/SILENT) を出して自動で新しい版を起動する。
+    /// </summary>
+    internal static string[] SetupArguments(string logPath, bool interactive) => interactive
+        ? [$"/LOG={logPath}"]
+        : ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", $"/LOG={logPath}"];
 
     /// <summary>
     /// ダウンロード済みの新しい版のインストールを始める。インストーラーが動いている Meltype・設定アプリを終了させてから入れ替え、Meltype を起動する。
     /// 登録済みの Meltype IME を更新できなければ (UAC を断った・失敗した)、インストーラーは本体も入れ替えず、前の版を起動し直す。
+    /// interactive が true のとき (設定アプリや更新通知からの手動更新) はウィザード画面を開き、キャンセルしても失敗扱いにならないよう applying.txt は書かない。
     /// </summary>
-    public bool Apply(bool allowPrerelease)
+    public bool Apply(bool allowPrerelease, bool interactive = false)
     {
         if (Staged(allowPrerelease) is not { } staged) return false;
         try
         {
-            File.WriteAllText(ApplyingFile, staged.Version);
+            if (!interactive) File.WriteAllText(ApplyingFile, staged.Version);
             // インストーラーが Meltype を止めるため、ここでは終了を待たない。失敗の内容は、Meltype を再起動したあとでも確認できるようにログに残す
             var start = new ProcessStartInfo(staged.Setup) { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() };
-            foreach (var arg in SetupArguments(InstallLog)) start.ArgumentList.Add(arg);
+            foreach (var arg in SetupArguments(InstallLog, interactive)) start.ArgumentList.Add(arg);
             Process.Start(start)?.Dispose();
             Log.Info($"Meltype {staged.Version} に更新します。");
             return true;
@@ -194,7 +201,10 @@ public sealed class WindowsUpdate(string directory, string currentVersion)
         {
             Log.Warn($"更新を始められませんでした: {ex.Message}");
             // 始められなかったので、次の起動で「更新に失敗した」と扱わないよう消しておく
-            try { File.Delete(ApplyingFile); } catch (Exception e) when (DataFile.IsFileError(e)) { }
+            if (!interactive)
+            {
+                try { File.Delete(ApplyingFile); } catch (Exception e) when (DataFile.IsFileError(e)) { }
+            }
             return false;
         }
     }

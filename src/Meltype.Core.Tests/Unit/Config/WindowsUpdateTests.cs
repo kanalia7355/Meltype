@@ -134,11 +134,14 @@ public static class WindowsUpdateTests
     }
 
     [Fact]
-    public static void SetupArguments_ShowsProgressWindowWithoutWizard()
+    public static void SetupArguments_ChoosesWizardForInteractiveAndProgressForAutoUpdate()
     {
-        // 更新時は進み具合の窓 (/SILENT) を出して入れ替え、終わったら自動で新しい版を起動する
+        // 設定アプリや通知からの手動更新はウィザード画面を開き、起動時の自動更新は進み具合の窓 (/SILENT) だけを出す
+        Assert.Equal(
+            ["/LOG=C:\\t\\install.log"],
+            WindowsUpdate.SetupArguments("C:\\t\\install.log", interactive: true));
         Assert.Equal(
             ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=C:\\t\\install.log"],
-            WindowsUpdate.SetupArguments("C:\\t\\install.log"));
+            WindowsUpdate.SetupArguments("C:\\t\\install.log", interactive: false));
     }
 }
