@@ -27,10 +27,10 @@ flowchart TD
 
 | 場所 | 中身 |
 |---|---|
-| `native/tip/` | TSF のテキストサービス。stub (`MeltypeTip.dll`) は C++、impl (`MeltypeTipImpl.dll`) は Rust (`impl/`)。`build.ps1` で x64・ARM64X (`arm64`)・x86 をビルド、`Register-Tip.ps1` で登録 |
+| `native/tip/` | TSF のテキストサービス。stub (`MeltypeTip.dll`) は C++、impl (`MeltypeTipImpl.dll`) は Rust (`impl/`)。`build.ps1` で x64・ARM64X (`arm64`)・x86 をビルド、登録は管理者のターミナルで `dotnet run --project src/Meltype.Setup -- --register-ime <native/tip/bin の絶対パス>` (外すのは `--unregister-ime`) |
 | `src/Meltype.Windows/Tip/TipServer.cs` | Meltype.exe の中のパイプのサーバー。DLL が読めない入力欄の事実 (アプリ・ウィンドウのタイトル・UI Automation の要素・ゲームらしさ) を足して `ImeHost` に渡す |
 | `src/Meltype.Windows/Keyboard/KeyboardFront.cs` | もう 1 つのフロント (Meltype キーボード)。キーボードフックのキーを同じ `ImeHost` に渡し、確定を SendInput で入れ、変換ボックスを自分の窓に出す |
-| `packaging/meltype-ime.ps1`・`packaging/setup-ime.ps1` | IME を登録する / 外す。setup.exe・uninstall.exe (`src/Meltype.Setup`)・Meltype.exe (設定アプリで動作モードを Meltype IME にしたとき) が setup-ime.ps1 を実行する |
+| `src/Meltype.Setup.Core/MeltypeIme.cs` | IME を登録する / 外す。setup.exe・uninstall.exe (`src/Meltype.Setup`)・Meltype.exe (設定アプリで動作モードを Meltype IME にしたとき) が使う |
 | `src/Meltype.Core/Ime/` | フロント (TSF・Meltype キーボード・Mac・IBus・fcitx5・TTY・Android) と本体の境目 (`ImeEvent` / `ImeOutput`)。入力モードとモードを切り替えるキーの意味は `ImeSession` が決める |
 | `src/Meltype.Core.Tests/Contract/ImeContractTests.cs` | 境目の契約テスト。判断を持たないフロントで出来事を送り、確定・表示・モード・受け取るキーを確かめる (どの OS でも流れる) |
 | `src/Meltype.Windows.DevTools/TipHarness.cs` | `--tip-server` (サーバーだけ動かす)、`--tip-client <打鍵>` (パイプに打鍵を送って応答を出す) |
@@ -75,12 +75,12 @@ stub が impl をロードし、Meltype の更新後は、アプリを再起動�
   stub は impl の中身の SHA-256 を照合しない。改竄は置き場所 (Program Files) の ACL で防ぐので、管理者以外が書けるフォルダーに移すなら、中身も照合する。
   stub がロードする impl は、stub と同じフォルダーの `MeltypeTipImpl.dll.sha256` で指定する。Meltype.exe からパイプで指定する形にはしない
   (パイプのサーバーを偽装したプロセスによる、残っている古い impl へのダウングレードを防ぐ)。
-  `Register-Tip.ps1` は、stub を登録できてから `MeltypeTipImpl.dll.sha256` を書き換える (stub の登録に失敗して前の stub に戻したときは、前の impl を指したまま)
+  `MeltypeIme.RegisterMachine` は、stub を登録できてから `MeltypeTipImpl.dll.sha256` を書き換える (stub の登録に失敗して前の stub に戻したときは、前の impl を指したまま)
 - impl は要求に自分の SHA-256 (`impl`) を付ける。Meltype.exe は、同梱の `tip\<x64|arm64|x86>\MeltypeTipImpl.dll.sha256` (この PC に登録するもの) と一致しなければ `{"stale":true}` を返す (`TipBuild`)。
   impl は stub のウィンドウに `kStubImplStale` を PostMessage し、stub は `MeltypeTipImpl.dll.sha256` を読み直して、変わっていたら前の impl を `Deactivate` し、
   新しい impl を同じ `ITfThreadMgr`・`TfClientId` で `ActivateEx` する (未確定文字列は、前の impl の `Deactivate` が確定する)。
   差し替わるまでのキーは、Meltype.exe の応答がタイムアウトしたときと同じ扱いになる
-- `Register-Tip.ps1` は、登録した Meltype IME を同梱した Meltype の版 (`tip\version.txt`。`Build-Package.ps1` が Meltype.exe の版を書く) を `C:\Program Files\Meltype\tip\version.txt` に置く。
+- `MeltypeIme.RegisterMachine` は、登録した Meltype IME を同梱した Meltype の版 (`tip\version.txt`。`Build-Package.ps1` が Meltype.exe の版を書く) を `C:\Program Files\Meltype\tip\version.txt` に置く。
   登録済みの impl が別ビルドのとき、Meltype.exe はこの版を「ばーじょん」の候補に出す (`TipServer.OtherRegisteredVersion`)。
   DLL に版を埋め込まないのは、DLL が同じなら登録し直さない (UAC を出さない) ため (`MeltypeTip.rc`)
 - 別ビルドの impl とは通信しないので、パイプのプロトコルに後方互換性は要らない。
@@ -275,7 +275,7 @@ DLL の中で、Direct2D + DirectWrite で描く (絵文字もカラーで出る
   使っていなければ、ウィザードの「Meltype IME を登録する」を選んだときだけ登録し、断られても本体は入れる。
   登録は PC で 1 つなので、ほかのユーザーが登録しただけの PC で、管理者でないユーザーのインストール・更新を止めないように、「登録済み」でなく「使っている」で分ける。
   止めたインストールは、自動更新が ON なら次のサインインでもう一度試す (断った版を覚えて聞き直さないことはしない)
-- IME の登録・解除の昇格には PowerShell を使わず、署名済みの setup.exe / uninstall.exe 自身を UAC (`runas`) で `--register-ime` / `--unregister-ime` として起動する (`src/Meltype.Setup.Core/MeltypeIme.cs`)。昇格先では HKLM の ProgramFilesDir と PROCESSOR_ARCHITECTURE だけを使い、元のユーザーが書き換えられる TEMP には書かず終了コードだけを返す
+- IME の登録・解除の昇格には PowerShell を使わず、setup.exe / uninstall.exe 自身を UAC (`runas`) で `--register-ime` / `--unregister-ime` として起動する (`src/Meltype.Setup.Core/MeltypeIme.cs`)。昇格先では、場所とアーキテクチャを HKLM の ProgramFilesDir と PROCESSOR_ARCHITECTURE だけから決め、元のユーザーが書き換えられる TEMP には書かず終了コードだけを返す
 - 未登録の人が後から登録するのは、設定アプリで動作モードを Meltype IME にしたとき (`MeltypeEngine.TsfUnavailable`) と、Meltype IME が無かった版から更新して初めて起動したとき (一度だけ聞く: `TsfOffered`)。
   初めて起動したとき (インストーラーが聞いている)・前に Meltype IME を使っていたとき (`TsfIntroduced`) は聞かない
 - 入れ直すたびに UAC を出さないように、stub と impl が同じ (署名する前の中身のハッシュ `MeltypeTip.dll.sha256`・`MeltypeTipImpl.dll.sha256` が同じ) なら登録し直さない。
@@ -286,7 +286,7 @@ DLL の中で、Direct2D + DirectWrite で描く (絵文字もカラーで出る
   config.json は書き換えない (動かしている動作モードは `MeltypeEngine.Mode`)。Meltype IME を入れ直したら、Meltype.exe を起動し直すか、設定アプリで動作モードを Meltype IME に選び直すと Meltype IME で動く
 - 「言語と地域」のキーボードの一覧に Meltype を足す (今のユーザー)。既定の入力方式を自分で決めていなければ、Meltype にする (アンインストールで、Meltype のままなら戻す)
 - アンインストールでは、一覧から外し、登録を外して DLL を消す。画面の無いアンインストール (winget uninstall) でも、uninstall.exe 自身を昇格して外す。UAC を断られたら、一覧から外すだけで登録は残す。アプリが使っていて消せない DLL は、次に Windows を起動したときに消す。
-  昇格した処理は引数を受け取らず HKLM から Program Files の固定パスだけを操作し、結果は終了コードで返し、元のユーザーの TEMP には書かない。
+  昇格した処理は場所を引数で受け取らず、HKLM から引いた Program Files の決まった場所だけを操作し、結果は終了コードで返し、元のユーザーの TEMP には書かない。
   IME の登録は PC 全体なので、同じ PC のほかのユーザーも Meltype を使っていると、そのユーザーの Meltype IME も使えなくなる
 
 ## セキュリティ上の制限
@@ -295,7 +295,7 @@ DLL の中で、Direct2D + DirectWrite で描く (絵文字もカラーで出る
 - ストアアプリ (自分も Low で、相手のプロセスを調べられない) は、パイプの所有者が同じユーザーかだけを確かめる。同じユーザーの Low のプログラムが先に作ったパイプにはつながってしまう
 - ストアアプリは自分で入力の本体を作って変換を頼めるので、変換の候補の順番 (学習した結果)・ユーザー辞書の語を間接的に知り、学習データに書き込める。ほかのアプリの入力やファイルは読めない
 - クリップボードの文字を候補に加えるときは、読み取りの前後に、前面のスレッドのキーボードフォーカスがパイプをつないだプロセスにあることを確かめる (`TipConnection.ClipboardText`)。フォーカスが分からなければ候補に加えない。ストアアプリは Windows の上でも前面でないとクリップボードを読めないので、Meltype.exe が代わりに読むときも同じ条件にする
-- 登録のときに管理者として動くスクリプトと DLL は、ユーザーが書き換えられるインストール先から読み、中身を確かめない。同じユーザーの権限で動くプログラムが書き換えていれば、UAC で「はい」を選んだときに書き換えたものが登録される。インストール先にハッシュを置いても、同じプログラムがハッシュも書き換えられるので防げない (インストーラーをユーザーのフォルダーに置く作りに共通の制限)
+- 登録するときと外すときに管理者として動く setup.exe・uninstall.exe と、登録する DLL は、ユーザーが書き換えられるフォルダー (ダウンロード先・一時フォルダー・インストール先) にあり、中身を確かめない。同じユーザーの権限で動くプログラムが書き換えていれば、UAC で「はい」を選んだときに書き換えたものが管理者として動く。インストール先にハッシュを置いても、同じプログラムがハッシュも書き換えられるので防げない (インストーラーをユーザーのフォルダーに置く作りに共通の制限)
 
 ## 未対応・確かめていないこと
 

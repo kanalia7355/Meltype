@@ -11,7 +11,7 @@ using Microsoft.Win32;
 namespace Meltype.Setup;
 
 /// <summary>
-/// Meltype IME の登録と解除 (PowerShell を使わず、署名済みの setup.exe / uninstall.exe 自身を UAC で昇格して行う)。
+/// Meltype IME の登録と解除 (PowerShell を使わず、setup.exe / uninstall.exe 自身を UAC で昇格して行う)。
 /// ユーザーの言語の一覧への追加・削除は今のユーザーの権限で行い、Program Files への DLL 配置と regsvr32 だけ管理者権限で行う。
 /// </summary>
 [SupportedOSPlatform("windows")]
@@ -119,7 +119,7 @@ public static partial class MeltypeIme
 
     /// <summary>
     /// source (展開した tip フォルダー) の Meltype IME を登録する (登録済みで同じ DLL なら UAC を出さずに言語一覧だけ整える)。
-    /// setupExe は署名済みの setup.exe または uninstall.exe。UAC 昇格時にこれを実行する。
+    /// setupExe は setup.exe または uninstall.exe。UAC 昇格時にこれを実行する。
     /// </summary>
     public static bool Register(string setupExe, string source, SetupLog log)
     {
