@@ -92,7 +92,7 @@ internal sealed class CorrectingConverter(IConversionEngine inner, ConversionHis
             var text = texts[i];
             var others = string.Concat(texts.Where((_, k) => k != i));
             var context = rules.Choose(part.Reading, Cue(before) + others + after, text);
-            var learned = context is null && learning() ? history.Get(part.Reading) : null;
+            var learned = context is null && learning() && !ConversionHistory.IsPartOfWord(part.Reading, kana) ? history.Get(part.Reading) : null;
             var preferred = context ?? learned;
             // 変換エンジンは、文節が「から」だけだと記号 (～) にしてしまう。記号だけの変換結果は、ひらがなの後ろに回す。
             // Mozc がユーザー辞書の語にした記号 (なかてん → ・) はそのまま

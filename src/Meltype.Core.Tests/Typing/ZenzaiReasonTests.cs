@@ -111,10 +111,10 @@ public static class ZenzaiReasonTests
     public static void WordsMeltypeAdds()
     {
         var history = new ConversionHistory(null);
-        history.Remember("おんげー", "音芸");
-        var dictionary = new Keyboard(history: history, converter: Zenzai(("おんげー", "温ゲー")));
-        dictionary.Type("onnge- ");
-        AssertAbove(dictionary, "音ゲー", CandidateNote.Dictionary, "温ゲー");
+        history.Remember("おとげー", "乙芸");
+        var dictionary = new Keyboard(history: history, converter: Zenzai(("おとげー", "乙ゲー")));
+        dictionary.Type("otoge- ");
+        AssertAbove(dictionary, "音ゲー", CandidateNote.Dictionary, "乙ゲー");
 
         var utility = new Keyboard(converter: Zenzai(("ごんべんにふるとり", "言偏にふるとり")));
         utility.Type("gonnbennnifurutori ");

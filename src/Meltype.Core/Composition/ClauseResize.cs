@@ -120,7 +120,7 @@ internal static class ClauseResize
             EngineAnswer = converted,
             Zenzai = zenzai,
         };
-        if (env.LearnedConversion(clause.Reading) is { } learned) clause = ClauseCandidates.Prefer(clause, learned, CandidateNote.Learned);
+        if (env.LearnedConversion(clause.Reading, input.Text) is { } learned) clause = ClauseCandidates.Prefer(clause, learned, CandidateNote.Learned);
         return EngineClauses.KeepTypedSymbols(input.Text, clause, clause.Reading);
     }
 }

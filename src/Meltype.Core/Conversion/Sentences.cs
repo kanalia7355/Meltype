@@ -217,7 +217,7 @@ internal static class Sentences
     {
         Clause clause = new Clause.Japanese(reading, ClauseCandidates.JapaneseCandidates(env, reading, string.Concat(clauses.Select(c => c.First)), null, ConversionUse.Sentence)) { Raw = TypedText.Of(text, env).Raw };
         // 文の中の文節と同じく、Meltype が足した候補を前に選び直した語を最初の候補にする (ConvertWithEngine)
-        if (env.LearnedConversion(reading) is { } preferred) clause = ClauseCandidates.Prefer(clause, preferred, CandidateNote.Learned);
+        if (env.LearnedConversion(reading, text) is { } preferred) clause = ClauseCandidates.Prefer(clause, preferred, CandidateNote.Learned);
         return ClauseCandidates.WithTypedCandidates(text, env, EngineClauses.KeepTypedSymbols(text, clause, reading));
     }
 }
