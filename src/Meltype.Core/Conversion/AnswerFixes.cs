@@ -28,40 +28,44 @@ internal static class AnswerFixes
             parts = [new ConversionClause(kana, string.Concat(parts.Select(p => p.Text)), Zenzai: parts.All(p => p.Zenzai))];
         }
         parts = FixSmallKana(parts);
+        var (bounded, fromBoundary) = ApplyLearnedBoundaries(parts, context.BoundaryLearned);
+        parts = bounded;
         var clauses = parts.Select(p =>
         {
             var text = TextChars.NormalizeHalfWidth(p.Text, p.Reading);
             return new FixedAnswer(p.Reading, text, [text], p.Zenzai ? text : null) { EngineCandidates = p.Candidates, UserWord = p.UserWord };
         }).ToList();
         for (var i = 0; i < clauses.Count; i++)
-        {
-            var clause = clauses[i];
-            var beforeClauses = string.Concat(clauses.Take(i).Select(c => c.Text));
-            var afterClauses = string.Concat(clauses.Skip(i + 1).Select(c => c.Text)) + context.Following;
-            var others = string.Concat(clauses.Where((_, k) => k != i).Select(c => c.Text));
-            var ranked = context.ContextualRanked?.Invoke(clause.Reading, beforeClauses, clause.Text, afterClauses) ?? [];
-            var contextualTop = Learning.ContextualLearning.ShouldPromoteFirst(ranked) ? ranked[0].Text : null;
-            var preferred = context.ContextRule(clause.Reading, context.Surrounding + others + context.Following, clause.Text)
-                ?? contextualTop
-                ?? context.ContextualLearned?.Invoke(clause.Reading, beforeClauses, clause.Text)
-                ?? context.Learned(clause.Reading);
-            // 変換エンジンは、文節が「から」だけだと記号 (～) にしてしまう。記号だけの変換結果は、ひらがなの後ろに回す。
-            // 変換エンジンがユーザー辞書の語にした記号 (なかてん → ・) はそのまま
-            preferred ??= IsSymbolOnly(clause.Text) && clause.Reading.All(KanaChars.IsHiragana) && !clause.UserWord ? clause.Reading : null;
-            // カタカナの語の後ろの「っ」で始まる文節 (スパイダーマ + っ！) は、カタカナの「ッ」にする (スパイダーマッ！)。
-            preferred ??= i > 0 && clause.Text.StartsWith('っ') && clauses[i - 1].Text is [.., var last] && last is >= 'ァ' and <= 'ヺ' or 'ー'
-                ? "ッ" + clause.Text[1..] : null;
-            // 文頭・記号の後ろの「え、」「え？」(聞き返し) を、変換エンジンは 得 にしてしまう (得、知らん)。かなのまま
-            preferred ??= IsInterjection(context, clauses, i) ? clause.Reading : null;
-            // がち (ガチで) を、変換エンジンは 勝ち にしてしまう (勝ちでやばい)。勝ち の読みは かち なので、がち は ガチ にする
-            preferred ??= clause.Reading.StartsWith("がち", StringComparison.Ordinal) && clause.Text.StartsWith("勝ち", StringComparison.Ordinal)
-                ? "ガチ" + clause.Text["勝ち".Length..] : null;
-            if (preferred is not null) clause = Prefer(clause, preferred);
-            // 1 位を奪わない文脈候補 (例: 一般名詞で 1 回だけ選ばれた表記や次点表記) を 2 位以降にスコア順で繰り上げる
-            if (ranked.Count > 0) clause = PromoteRunnerUps(clause, ranked);
-            clauses[i] = clause;
-        }
+            clauses[i] = FixClause(clauses, i, context, fromBoundary is not null && fromBoundary[i]);
         return context.TypedLetterOrDigit ? KeepTypedSymbols(clauses, kana) : clauses;
+    }
+
+    private static FixedAnswer FixClause(List<FixedAnswer> clauses, int i, AnswerContext context, bool fromBoundary)
+    {
+        var clause = clauses[i];
+        var beforeClauses = string.Concat(clauses.Take(i).Select(c => c.Text));
+        var afterClauses = string.Concat(clauses.Skip(i + 1).Select(c => c.Text)) + context.Following;
+        var others = string.Concat(clauses.Where((_, k) => k != i).Select(c => c.Text));
+        var ranked = context.ContextualRanked?.Invoke(clause.Reading, beforeClauses, clause.Text, afterClauses) ?? [];
+        var contextualTop = Learning.ContextualLearning.ShouldPromoteFirst(ranked) ? ranked[0].Text : null;
+        var preferred = context.ContextRule(clause.Reading, context.Surrounding + others + context.Following, clause.Text)
+            ?? contextualTop
+            ?? context.ContextualLearned?.Invoke(clause.Reading, beforeClauses, clause.Text)
+            ?? (fromBoundary ? null : context.Learned(clause.Reading));
+        // 変換エンジンは、文節が「から」だけだと記号 (～) にしてしまう。記号だけの変換結果は、ひらがなの後ろに回す。
+        // 変換エンジンがユーザー辞書の語にした記号 (なかてん → ・) はそのまま
+        preferred ??= IsSymbolOnly(clause.Text) && clause.Reading.All(KanaChars.IsHiragana) && !clause.UserWord ? clause.Reading : null;
+        // カタカナの語の後ろの「っ」で始まる文節 (スパイダーマ + っ！) は、カタカナの「ッ」にする (スパイダーマッ！)。
+        preferred ??= i > 0 && clause.Text.StartsWith('っ') && clauses[i - 1].Text is [.., var last] && last is >= 'ァ' and <= 'ヺ' or 'ー'
+            ? "ッ" + clause.Text[1..] : null;
+        // 文頭・記号の後ろの「え、」「え？」(聞き返し) を、変換エンジンは 得 にしてしまう (得、知らん)。かなのまま
+        preferred ??= IsInterjection(context, clauses, i) ? clause.Reading : null;
+        // がち (ガチで) を、変換エンジンは 勝ち にしてしまう (勝ちでやばい)。勝ち の読みは かち なので、がち は ガチ にする
+        preferred ??= clause.Reading.StartsWith("がち", StringComparison.Ordinal) && clause.Text.StartsWith("勝ち", StringComparison.Ordinal)
+            ? "ガチ" + clause.Text["勝ち".Length..] : null;
+        if (preferred is not null) clause = Prefer(clause, preferred);
+        // 1 位を奪わない文脈候補 (例: 一般名詞で 1 回だけ選ばれた表記や次点表記) を 2 位以降にスコア順で繰り上げる
+        return ranked.Count > 0 ? PromoteRunnerUps(clause, ranked) : clause;
     }
 
     /// <summary>
@@ -128,6 +132,53 @@ internal static class AnswerFixes
     /// 文節をつないだものだけでなく文節の並び全体を見るのは、変換エンジンが こう|ぃ に区切ることも、光ぃ と 1 文節にすることもあるため。
     /// 変換エンジンには頼み直さない (同じ読みを同じ辞書で変換するので、区切りは変わらない)。
     /// </summary>
+    private static (IReadOnlyList<ConversionClause> Parts, bool[]? FromBoundary) ApplyLearnedBoundaries(
+        IReadOnlyList<ConversionClause> parts,
+        Func<string, IReadOnlyList<(string Reading, string Text)>?>? lookup)
+    {
+        if (lookup is null || parts.Count == 0) return (parts, null);
+        List<ConversionClause>? replaced = null;
+        List<bool>? marks = null;
+        for (var i = 0; i < parts.Count;)
+        {
+            IReadOnlyList<(string Reading, string Text)>? match = null;
+            var matchEnd = i;
+            var sb = new System.Text.StringBuilder();
+            for (var j = i; j < parts.Count && j - i < Learning.ClauseBoundaryLearning.MaxClausesPerEntry; j++)
+            {
+                if (parts[j].UserWord) break;
+                sb.Append(parts[j].Reading);
+                if (sb.Length > Learning.ClauseBoundaryLearning.MaxReadingLength) break;
+                if (sb.Length >= Learning.ClauseBoundaryLearning.MinReadingLength && lookup(sb.ToString()) is { } found)
+                {
+                    match = found;
+                    matchEnd = j + 1;
+                }
+            }
+            if (match is not null)
+            {
+                if (replaced is null)
+                {
+                    replaced = [.. parts.Take(i)];
+                    marks = [.. Enumerable.Repeat(false, i)];
+                }
+                foreach (var (reading, text) in match)
+                {
+                    replaced.Add(new ConversionClause(reading, text));
+                    marks!.Add(true);
+                }
+                i = matchEnd;
+            }
+            else
+            {
+                replaced?.Add(parts[i]);
+                marks?.Add(false);
+                i++;
+            }
+        }
+        return replaced is null ? (parts, null) : (replaced, marks!.ToArray());
+    }
+
     private static IReadOnlyList<ConversionClause> FixSmallKana(IReadOnlyList<ConversionClause> parts)
     {
         var joined = new List<(ConversionClause Clause, bool Joined)>();
@@ -201,4 +252,5 @@ internal sealed record AnswerContext(
     string Surrounding, string Following, string PrecedingText, bool TypedLetterOrDigit,
     Func<string, string, string, string?> ContextRule, Func<string, string?> Learned,
     Func<string, bool> IsListedReading, Func<string, string, string?, string?>? ContextualLearned = null,
-    Func<string, string, string?, string?, IReadOnlyList<(string Text, double Score)>>? ContextualRanked = null);
+    Func<string, string, string?, string?, IReadOnlyList<(string Text, double Score)>>? ContextualRanked = null,
+    Func<string, IReadOnlyList<(string Reading, string Text)>?>? BoundaryLearned = null);

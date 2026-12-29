@@ -31,12 +31,13 @@ internal sealed partial class CompositionLearning(CompositionServices services, 
         MathOperator().IsMatch(clause.Reading) && clause.Text.IndexOfAny(['×', '÷', '+', '＋', '-', '－', '=', '＝']) >= 0;
 
     /// <summary>確定した文節を学習する (次に同じ読みを変換したとき最初の候補にする)。</summary>
-    public void Learn(IReadOnlyList<ChosenClause> clauses, string precedingText = "", string followingText = "")
+    public void Learn(IReadOnlyList<ChosenClause> clauses, string precedingText = "", string followingText = "", IReadOnlyList<string>? initialReadings = null)
     {
         LearnLanguages(clauses);
         LearnProperNounCase(clauses);
         LearnTranslationsAndFormats(clauses);
         LearnConversions(clauses, precedingText, followingText);
+        LearnBoundaries(clauses, initialReadings);
     }
 
     private void LearnLanguages(IReadOnlyList<ChosenClause> clauses)
@@ -102,6 +103,48 @@ internal sealed partial class CompositionLearning(CompositionServices services, 
         }
     }
 
+    /// <summary>
+    /// Shift+←→ で文節の区切りを直して確定した連続文節を学習する。元の区切りと共有する外側の境目のうち、
+    /// 内側の境目が変わった最小範囲だけを記録する。
+    /// </summary>
+    private void LearnBoundaries(IReadOnlyList<ChosenClause> clauses, IReadOnlyList<string>? initialReadings)
+    {
+        if (services.History is not { } history || initialReadings is not { Count: > 0 } || clauses.Count == 0) return;
+        var initBoundaries = new HashSet<int> { 0 };
+        var initPos = 0;
+        foreach (var r in initialReadings)
+        {
+            initPos += r.Length;
+            initBoundaries.Add(initPos);
+        }
+        var finalEnds = new int[clauses.Count];
+        var pos = 0;
+        for (var i = 0; i < clauses.Count; i++)
+        {
+            pos += clauses[i].IsEnglish ? (clauses[i].Clause.Kana ?? clauses[i].Reading).Length : clauses[i].Reading.Length;
+            finalEnds[i] = pos;
+        }
+        var spanStartIdx = 0;
+        var spanStartPos = 0;
+        for (var i = 0; i < clauses.Count; i++)
+        {
+            var endPos = finalEnds[i];
+            if (!initBoundaries.Contains(endPos)) continue;
+            var initInner = initBoundaries.Where(b => b > spanStartPos && b < endPos).OrderBy(b => b);
+            var finalInner = Enumerable.Range(spanStartIdx, i - spanStartIdx).Select(k => finalEnds[k]);
+            if (!initInner.SequenceEqual(finalInner))
+            {
+                var span = clauses.Skip(spanStartIdx).Take(i - spanStartIdx + 1).ToList();
+                if (span.All(c => !c.IsEnglish && !(c.Text == c.Raw && c.Raw != c.Reading) && !c.Translations.Contains(c.Text) && Learnable(c)))
+                {
+                    history.RememberBoundary([.. span.Select(c => (c.Reading, c.Text))]);
+                }
+            }
+            spanStartIdx = i + 1;
+            spanStartPos = endPos;
+        }
+    }
+
     /// <summary>入力全体をかなにして確定した文節の読みを、そのかなの形で覚える (候補からかなを選んで確定したのと同じ)。</summary>
     public void LearnKana(string reading, string kana)
     {
@@ -161,9 +204,9 @@ internal abstract record LearningEffect
     public abstract void Apply(CompositionLearning learning);
 
     /// <summary>確定した文節 (<see cref="CompositionLearning.Learn"/>)。</summary>
-    public sealed record Clauses(IReadOnlyList<ChosenClause> Chosen, string PrecedingText = "", string FollowingText = "") : LearningEffect
+    public sealed record Clauses(IReadOnlyList<ChosenClause> Chosen, string PrecedingText = "", string FollowingText = "", IReadOnlyList<string>? InitialReadings = null) : LearningEffect
     {
-        public override void Apply(CompositionLearning learning) => learning.Learn(Chosen, PrecedingText, FollowingText);
+        public override void Apply(CompositionLearning learning) => learning.Learn(Chosen, PrecedingText, FollowingText, InitialReadings);
     }
 
     /// <summary>入力全体をかなの形にして確定した読み (<see cref="CompositionLearning.LearnKana"/>)。</summary>
