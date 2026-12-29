@@ -35,6 +35,8 @@ public static class SentenceCandidatesTests
             // 助詞だけの文節を漢字にする Mozc の誤変換 (AnswerFixes がかなに戻す)
             "きょうはいぬか" => [Clause("きょうは", "今日は", "京は"), Clause("いぬ", "犬"), Clause("か", "化")],
             "きょうはやまにいく" => [Clause("きょうは", "今日は"), Clause("やまに", "山に", "ヤマに"), Clause("いく", "行く")],
+            // 本物の Mozc は これー を これ|ー に分ける
+            "これー" => [Clause("これ", "これ", "此れ"), Clause("ー", "ー")],
             _ => null,
         };
 
@@ -57,6 +59,7 @@ public static class SentenceCandidatesTests
                     [new("きょうは", "今日は"), new("やまに", "山に"), new("いく", "行く")],
                     [new("きょうは", "今日は"), new("やまに", "ヤマに"), new("いく", "行く")],
                 ],
+                "これー" => [[new("これ", "これ"), new("ー", "ー")], [new("これ", "此れ"), new("ー", "ー")]],
                 // 英単語の後の部分は、変換と同じく前の英単語を読みの頭に付けて頼まれる。Mozc は英単語を 1 つの文節にして返す
                 "githubでかく" => [[new("github", "GitHub"), new("でかく", "で書く")], [new("github", "GitHub"), new("でかく", "デカく")]],
                 _ => null,
@@ -68,6 +71,15 @@ public static class SentenceCandidatesTests
     }
 
     private static string Clauses(Keyboard k) => string.Join("|", k.Host.View!.Clauses!);
+
+    [Fact]
+    public static void LongVowelMovedToArrow_KeepsArrowInSentences()
+    {
+        // -> (ー>) の文節に移した ー を含む区間 (これー) の文全体の候補で、ー＞ の文節を置き換えない
+        var k = new Keyboard(converter: new NBest());
+        k.Type("kore-> ");
+        Assert.All(k.Host.View!.Candidates, c => Assert.EndsWith("＞", c));
+    }
 
     [Fact]
     public static void Space_ListsWholeSentences_TheAnswerFirst()
