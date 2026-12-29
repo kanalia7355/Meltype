@@ -1004,12 +1004,12 @@ public static class ZenzaiConverterTests
         var (server, model, mozcServer) = RealEngines();
         using var records = new TempDirectory();
         using var mozc = new MozcConverter(new MozcServer(mozcServer, records.File("mozc")));
-        using var zenzai = new ZenzaiConverter(server, model, records.Path, mozc, timeoutMs: 5000);
+        using var zenzai = new ZenzaiConverter(server, model, records.Path);
         zenzai.WarmUp();
         for (var i = 0; i < 100 && !zenzai.IsReady; i++) Thread.Sleep(300);
         Assert.True(zenzai.IsReady, "llama-server が起動しなかった");
 
-        var hybrid = new HybridConverter(mozc, () => zenzai);
+        var hybrid = Hybrid(mozc, () => zenzai);
         foreach (var (typed, expected) in new[]
         {
             ("*nihongo*", "*日本語*"),
@@ -1032,6 +1032,6 @@ public static class ZenzaiConverterTests
         }
         // 全角の記号が読みに入っても、zenz の答えに読みに無い字があれば使わず、Mozc の答えにする
         foreach (var reading in new[] { "＊にほんご＊", "１００％にほんご", "ｃ＋＋にゅうもん" })
-            Assert.Equal(Text(mozc.ConvertClauses(reading, null)), Text(hybrid.ConvertClauses(reading, null)), "全角の記号の読み: " + reading);
+            Assert.Equal(Text(mozc.Convert(reading, null)), Text(hybrid.Convert(reading, null)), "全角の記号の読み: " + reading);
     }
 }
