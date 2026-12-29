@@ -1004,7 +1004,7 @@ public static class ZenzaiConverterTests
     {
         var (server, model, mozcServer) = RealEngines();
         using var records = new TempDirectory();
-        using var mozc = new MozcConverter(new MozcServer(mozcServer, records.File("mozc")));
+        using var mozc = FakeMozc.Converter(new MozcServer(mozcServer, records.File("mozc")));
         using var zenzai = new ZenzaiConverter(server, model, records.Path);
         zenzai.WarmUp();
         for (var i = 0; i < 100 && !zenzai.IsReady; i++) Thread.Sleep(300);
