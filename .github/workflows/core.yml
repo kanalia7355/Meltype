@@ -145,9 +145,8 @@ jobs:
         if: steps.diff.outputs.core == 'true'
         with:
           path: .base
-      # ワークアラウンド: native/engines.py の前の版のベースは、--accuracy で Zenzai を使わない。native/engines.py が main に入ったら条件を消す
       - uses: ./.github/actions/linux-zenzai
-        if: steps.diff.outputs.core == 'true' && hashFiles('.base/native/engines.py') != ''
+        if: steps.diff.outputs.core == 'true'
         with:
           path: .base
       - name: 精度 (ベース)
@@ -160,11 +159,6 @@ jobs:
           if ! dotnet build ".base/src/Meltype.Core.DevTools" -c Release; then
             echo "::warning::main ($BASE) をビルドできないため、精度の比較を省略します。"
             exit 0
-          fi
-          # ワークアラウンド: main が native/engines.py の前の版なら、DevTools は環境変数 MELTYPE_MOZC の mozc_server を使う。
-          # native/engines.py が main に入ったら削除する。
-          if [ ! -f .base/native/engines.py ]; then
-            export MELTYPE_MOZC="$PWD/.base/native/mozc/bin/linux/mozc_server"
           fi
           # Pull Request で追加された評価事例も比較対象に含める。
           # DevTools は例のファイルを作業フォルダーからの相対パスで読み込むため、ベースのフォルダーで実行する。
