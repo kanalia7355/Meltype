@@ -333,6 +333,7 @@
 三拍子のワルツ	CLASS NOUN	READING さんびょうしのわるつ
 3拍子のワルツ	CLASS NOUN	READING 3びょうしのわるつ
 転調が多い曲	CLASS NOUN	READING てんちょうがおおいきょく
+拍子が変わる曲	CLASS NOUN	READING ひょうしがかわるきょく
 四度進行	CLASS NOUN	READING よんどしんこう
 強拍と弱拍	CLASS NOUN	READING きょうはくとじゃくはく
 強進行と弱進行	CLASS NOUN	READING きょうしんこうとじゃくしんこう
