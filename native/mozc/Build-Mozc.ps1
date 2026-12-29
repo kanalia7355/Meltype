@@ -99,7 +99,6 @@ if ($head) {
     # 前に当てたパッチを戻す (パッチの変更を反映し、checkout が止まらないように)
     Invoke-Native git (@('-C', $MozcSource, 'checkout', '-q', 'HEAD', '--') + $patched) 'パッチを当てたファイルを戻せませんでした。'
     # 辞書の BUILD.bazel は利用者が書き換えていることがあるので、checkout せずに、足した dictionary_ut.txt・dictionary_meltype.txt の行だけを消す
-    # (build-mozc.sh は Mozc の版を変えないので、この処理が無い。版を合わせる処理を足すときは同じ手当てが要る)
     $dictionaryBuild = Join-Path $MozcSource 'src\data\dictionary_oss\BUILD.bazel'
     $buildText = [IO.File]::ReadAllText($dictionaryBuild)
     if ($buildText -match '"dictionary_(ut|meltype)\.txt"') {
@@ -175,7 +174,7 @@ try {
     # Mozc-UT の辞書と Meltype の語の辞書の語を足した Mozc のデータ (mozc.data)。mozc_server と同じ Mozc から作る
     # (Mozc は版の違うデータを読まない。build-mozc.sh と同じ)。mozc_server の options から、ターゲットだけを替える
     Invoke-PythonUtf8 @((Join-Path $here 'merge-ut-dictionary.py'), '--mozc-src', $src, '--cache', (Join-Path $MozcSource 'ut-dictionaries')) 'Mozc-UT の辞書を Mozc の辞書の形にできませんでした。'
-    Invoke-PythonUtf8 @((Join-Path $here 'make-meltype-dictionary.py'), '--mozc-src', $src, '--words', (Join-Path $here '..\..\dictionaries\words')) 'Meltype の語の辞書を Mozc の辞書の形にできませんでした。'
+    Invoke-PythonUtf8 @((Join-Path $here 'make-meltype-dictionary.py'), '--mozc-src', $src, '--dictionaries', (Join-Path $here '..\..\dictionaries')) 'Meltype の語の辞書を Mozc の辞書の形にできませんでした。'
     $options[1] = '//data_manager/oss:mozc_dataset_for_oss'
     Invoke-Native $Bazelisk (@('--nowindows_enable_symlinks') + $options) 'Mozc のデータのビルドに失敗しました。'
     $data = Get-ChildItem -Path (Join-Path $src 'bazel-out\*\bin\data_manager\oss\mozc.data') -ErrorAction SilentlyContinue |
